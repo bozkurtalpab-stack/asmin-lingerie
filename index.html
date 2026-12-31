@@ -1059,6 +1059,10 @@
         studioBgRemoved: false,
         studioBgColor: '#FAF6F2',
         studioBgBusy: false,
+        studioScene: 'none',
+        studioRenderMode: 'cover',
+        studioGrade: null,
+        studioCutoutDataUrl: '',
         studioCaptionRes: null,
         studioBusyImg: false,
         studioBusyCap: false,
@@ -1093,14 +1097,38 @@
         coachStatusType: 'info'
       };
 
+      var STUDIO_SCENES = {
+        manken: './assets/scenes/scene_manken.jpg',
+        flatlay: './assets/scenes/scene_flatlay.jpg',
+        kutu: './assets/scenes/scene_kutu.jpg',
+        oda: './assets/scenes/scene_oda.jpg'
+      };
+
       var LOGO_CACHE = {};
       function loadLogoImg(src) {
-        if (LOGO_CACHE[src] && LOGO_CACHE[src].complete) return Promise.resolve(LOGO_CACHE[src]);
+        if (LOGO_CACHE[src] && LOGO_CACHE[src].complete && LOGO_CACHE[src].naturalWidth > 0) return Promise.resolve(LOGO_CACHE[src]);
         return new Promise(function (resolve) {
           var im = new Image();
           im.onload = function () { LOGO_CACHE[src] = im; resolve(im); };
           im.onerror = function () { resolve(null); };
           im.src = src;
+        });
+      }
+
+      async function removeBgWithTimeout(dataUrl, timeoutMs) {
+        var mod = await import('https://esm.sh/@imgly/background-removal@1.5.5');
+        var fn = mod.removeBackground || (mod.default && mod.default.removeBackground) || mod.default;
+        if (typeof fn !== 'function') throw new Error('Modül yüklenemedi');
+        var work = fn(dataUrl, { model: 'isnet_quint8', output: { format: 'image/png', quality: 0.9 } });
+        var timer = new Promise(function (_, reject) {
+          setTimeout(function () { reject(new Error('Zaman aşımı')); }, timeoutMs || 45000);
+        });
+        var outBlob = await Promise.race([work, timer]);
+        return await new Promise(function (resolve, reject) {
+          var fr = new FileReader();
+          fr.onload = function () { resolve(fr.result); };
+          fr.onerror = reject;
+          fr.readAsDataURL(outBlob);
         });
       }
 
@@ -1125,46 +1153,112 @@
         canvas.height = dims.h;
         var ctx = canvas.getContext('2d');
 
-        // Background
-        var bgHex = state.studioBgColor || '#FAF6F2';
-        ctx.fillStyle = bgHex;
-        ctx.fillRect(0, 0, dims.w, dims.h);
-        if (state.studioBgRemoved) {
-          var grad = ctx.createRadialGradient(dims.w / 2, dims.h * 0.44, dims.w * 0.1, dims.w / 2, dims.h * 0.46, dims.w * 0.72);
-          grad.addColorStop(0, 'rgba(255,255,255,0.28)');
-          grad.addColorStop(1, 'rgba(35,25,29,0.06)');
-          ctx.fillStyle = grad;
+        // Background: photorealistic Nano Banana studio scene OR solid studio color
+        var sceneKey = state.studioScene || 'none';
+        var drewScene = false;
+        if (STUDIO_SCENES[sceneKey]) {
+          var sImg = await loadLogoImg(STUDIO_SCENES[sceneKey]);
+          if (sImg) {
+            var sr = sImg.width / sImg.height;
+            var scr = dims.w / dims.h;
+            var ssx = 0, ssy = 0, ssw = sImg.width, ssh = sImg.height;
+            if (sr > scr) { ssw = sImg.height * scr; ssx = (sImg.width - ssw) / 2; }
+            else { ssh = sImg.width / scr; ssy = (sImg.height - ssh) / 2; }
+            ctx.drawImage(sImg, ssx, ssy, ssw, ssh, 0, 0, dims.w, dims.h);
+            var vig = ctx.createRadialGradient(dims.w / 2, dims.h * 0.45, dims.w * 0.25, dims.w / 2, dims.h * 0.5, dims.w * 0.85);
+            vig.addColorStop(0, 'rgba(255,255,255,0.06)');
+            vig.addColorStop(1, 'rgba(35,25,29,0.12)');
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, dims.w, dims.h);
+            drewScene = true;
+          }
+        }
+        if (!drewScene) {
+          ctx.fillStyle = (sceneKey === 'solid' || state.studioBgRemoved) ? (state.studioBgColor || '#FAF6F2') : '#F6EFE9';
           ctx.fillRect(0, 0, dims.w, dims.h);
+          if (sceneKey === 'solid' || state.studioBgRemoved) {
+            var grad = ctx.createRadialGradient(dims.w / 2, dims.h * 0.44, dims.w * 0.1, dims.w / 2, dims.h * 0.46, dims.w * 0.72);
+            grad.addColorStop(0, 'rgba(255,255,255,0.28)');
+            grad.addColorStop(1, 'rgba(35,25,29,0.08)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, dims.w, dims.h);
+          }
         }
 
-        // Draw product photo with cover crop OR centered cutout mode
-        if (state.studioRawDataUrl) {
+        // Compute active filter (Gemini Vision grade takes priority when active)
+        var filterStr = 'none';
+        if (state.studioGrade && state.studioFilter === 'ai') {
+          var g = state.studioGrade;
+          filterStr = 'brightness(' + (g.brightness || 1.05) + ') contrast(' + (g.contrast || 1.03) + ') saturate(' + (g.saturate || 1.05) + ')' + (g.warmth ? (' sepia(' + g.warmth + ')') : '');
+        } else if (state.studioFilter === 'gunisigi') {
+          filterStr = 'brightness(1.06) contrast(0.98) saturate(1.05)';
+        } else if (state.studioFilter === 'krem') {
+          filterStr = 'brightness(1.05) contrast(0.95) sepia(0.12) saturate(1.02)';
+        } else if (state.studioFilter === 'kontrast') {
+          filterStr = 'brightness(1.02) contrast(1.08) saturate(1.08)';
+        }
+
+        var activeImgSrc = (state.studioRenderMode === 'cutout' && state.studioCutoutDataUrl)
+          ? state.studioCutoutDataUrl
+          : state.studioRawDataUrl;
+
+        // Draw product photo in cover, cutout, or editorial gallery-frame mode
+        if (activeImgSrc) {
           var img = await new Promise(function (resolve) {
             var im = new Image();
             im.onload = function () { resolve(im); };
             im.onerror = function () { resolve(null); };
-            im.src = state.studioRawDataUrl;
+            im.src = activeImgSrc;
           });
           if (img) {
+            var ribbonOffset = (state.studioRibbonText || '').trim() ? 92 : 20;
+            var availH = dims.h - ribbonOffset;
+            var shadowAlpha = (state.studioGrade && state.studioGrade.shadowOpacity) ? state.studioGrade.shadowOpacity : 0.24;
             ctx.save();
-            if (state.studioFilter === 'gunisigi') ctx.filter = 'brightness(1.06) contrast(0.98) saturate(1.05)';
-            else if (state.studioFilter === 'krem') ctx.filter = 'brightness(1.05) contrast(0.95) sepia(0.12) saturate(1.02)';
-            else if (state.studioFilter === 'kontrast') ctx.filter = 'brightness(1.02) contrast(1.08) saturate(1.08)';
-            else ctx.filter = 'none';
+            ctx.filter = filterStr;
 
-            if (state.studioBgRemoved) {
-              var ribbonOffset = (state.studioRibbonText || '').trim() ? 92 : 20;
-              var maxW = dims.w * 0.84;
-              var maxH = (dims.h - ribbonOffset) * 0.84;
+            if (state.studioRenderMode === 'cutout' && (state.studioCutoutDataUrl || state.studioBgRemoved)) {
+              var sc = (state.studioGrade && state.studioGrade.scale) ? state.studioGrade.scale : 0.82;
+              var maxW = dims.w * sc;
+              var maxH = availH * sc;
               var scale = Math.min(maxW / img.width, maxH / img.height);
               var dw = img.width * scale;
               var dh = img.height * scale;
               var dx = (dims.w - dw) / 2;
-              var dy = ((dims.h - ribbonOffset) - dh) / 2;
-              ctx.shadowColor = 'rgba(35, 25, 29, 0.22)';
-              ctx.shadowBlur = 42;
-              ctx.shadowOffsetY = 20;
+              var dy = (availH - dh) / 2;
+              ctx.shadowColor = 'rgba(35, 25, 29, ' + shadowAlpha + ')';
+              ctx.shadowBlur = 46;
+              ctx.shadowOffsetY = 22;
               ctx.drawImage(img, dx, dy, dw, dh);
+            } else if (state.studioRenderMode === 'editorial' && (drewScene || sceneKey === 'solid')) {
+              var cardW = Math.round(dims.w * 0.78);
+              var cardH = Math.round(Math.min(availH * 0.78, cardW * 1.24));
+              var cx = Math.round((dims.w - cardW) / 2);
+              var cy = Math.round((availH - cardH) / 2) - 10;
+              var padF = 16;
+              ctx.save();
+              ctx.filter = 'none';
+              ctx.shadowColor = 'rgba(35, 25, 29, ' + Math.max(0.22, shadowAlpha) + ')';
+              ctx.shadowBlur = 50;
+              ctx.shadowOffsetY = 24;
+              ctx.fillStyle = '#FAF6F2';
+              ctx.beginPath();
+              ctx.roundRect(cx - padF, cy - padF, cardW + padF * 2, cardH + padF * 2, 26);
+              ctx.fill();
+              ctx.restore();
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.roundRect(cx, cy, cardW, cardH, 16);
+              ctx.clip();
+              ctx.filter = filterStr;
+              var eir = img.width / img.height;
+              var ecr = cardW / cardH;
+              var esx = 0, esy = 0, esw = img.width, esh = img.height;
+              if (eir > ecr) { esw = img.height * ecr; esx = (img.width - esw) / 2; }
+              else { esh = img.width / ecr; esy = (img.height - esh) / 2; }
+              ctx.drawImage(img, esx, esy, esw, esh, cx, cy, cardW, cardH);
+              ctx.restore();
             } else {
               var ir = img.width / img.height;
               var cr = dims.w / dims.h;
@@ -2332,7 +2426,11 @@
                 state.studioRawDataUrl = dataUrl;
                 state.studioRawMime = 'image/jpeg';
                 state.studioBgRemoved = false;
-                state.studioImgMsg = 'Fotoğraf yüklendi (' + Math.round(blob.size / 1024) + ' KB). Doğrudan düzenleyebilir, arka planı silebilir veya Gemini ile yenileyebilirsiniz.';
+                state.studioCutoutDataUrl = '';
+                state.studioGrade = null;
+                state.studioScene = 'none';
+                state.studioRenderMode = 'cover';
+                state.studioImgMsg = 'Fotoğraf yüklendi (' + Math.round(blob.size / 1024) + ' KB). "✨ Gemini ile Stüdyo Görseli Üret" ile tek tıkla lüks sahneye yerleştirebilirsiniz.';
                 state.studioImgMsgType = 'ok';
                 renderStudio();
               } catch (err) {
@@ -2435,7 +2533,7 @@
                     return;
                   }
                   state.studioBusyImg = true;
-                  state.studioImgMsg = 'Gemini görseli hazırlanıyor (10–30 sn sürebilir)...';
+                  state.studioImgMsg = 'Stüdyo görseli hazırlanıyor...';
                   state.studioImgMsgType = 'info';
                   renderStudio();
                   try {
@@ -2451,11 +2549,61 @@
                       var m = r.data.mimeType || 'image/png';
                       state.studioRawMime = m;
                       state.studioRawDataUrl = 'data:' + m + ';base64,' + r.data.imageBase64;
+                      state.studioScene = 'none';
+                      state.studioRenderMode = 'cover';
                       state.studioImgMsg = 'Harika! Görsel üretildi (' + (r.data.modelUsed || 'Gemini') + '). Aşağıdan logo ekleyip indirebilirsiniz.';
                       state.studioImgMsgType = 'ok';
+                    } else if (r.status === 402 || r.status === 503) {
+                      // Seamless 0 TL fallback: Gemini Vision art director + photorealistic Nano Banana studio scene + browser AI cutout
+                      state.studioImgMsg = '1/2: Gemini Vision ışık, renk ve sahne analizi yapıyor...';
+                      state.studioImgMsgType = 'info';
+                      renderStudio();
+                      var tipTr = '';
+                      var dir = await callGeminiStudio({
+                        action: 'studio_director',
+                        imageBase64: stripDataUrlPrefix(state.studioRawDataUrl),
+                        mimeType: state.studioRawMime,
+                        category: state.studioCat,
+                        style: state.studioStyle,
+                        customNote: state.studioNote
+                      });
+                      if (dir.ok && dir.data) {
+                        state.studioGrade = dir.data;
+                        state.studioFilter = 'ai';
+                        state.studioScene = dir.data.scene || state.studioStyle || 'flatlay';
+                        if (dir.data.recommendedLogo) state.studioLogo = dir.data.recommendedLogo;
+                        tipTr = dir.data.tipTr || '';
+                      } else {
+                        state.studioScene = STUDIO_SCENES[state.studioStyle] ? state.studioStyle : 'flatlay';
+                        state.studioFilter = 'gunisigi';
+                      }
+
+                      if (state.studioCutoutDataUrl) {
+                        state.studioBgRemoved = true;
+                        state.studioRenderMode = 'cutout';
+                      } else {
+                        state.studioImgMsg = '2/2: Ürün ayrıştırılıyor ve lüks stüdyo sahnesine yerleştiriliyor (ilk sefer ~20 sn)...';
+                        state.studioImgMsgType = 'info';
+                        renderStudio();
+                        try {
+                          var pngUrl = await removeBgWithTimeout(state.studioRawDataUrl, 45000);
+                          state.studioCutoutDataUrl = pngUrl;
+                          state.studioBgRemoved = true;
+                          state.studioRenderMode = 'cutout';
+                        } catch (cutErr) {
+                          state.studioRenderMode = 'editorial';
+                        }
+                      }
+
+                      state.studioImgMsg = '✨ Stüdyo görseli hazır! (0 TL Gemini Vision + Lüks Sahne)' + (tipTr ? ' — ' + tipTr : '');
+                      state.studioImgMsgType = 'ok';
+                      setTimeout(function () {
+                        var cv = document.getElementById('studioCanvas');
+                        if (cv && cv.scrollIntoView) cv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }, 120);
                     } else {
                       state.studioImgMsg = (r.data && r.data.error) ? r.data.error : 'Görsel üretilemedi.';
-                      state.studioImgMsgType = (r.status === 402 || r.status === 503) ? 'warn' : 'danger';
+                      state.studioImgMsgType = 'danger';
                     }
                   } catch (err) {
                     state.studioImgMsg = 'Bağlantı hatası: ' + (err && err.message ? err.message : 'Bilinmiyor');
@@ -2485,11 +2633,40 @@
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Işık / Butik Ton' }),
                   el('select', { onchange: function (e) { state.studioFilter = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                    ['ai', '✨ Gemini AI Tonu'],
                     ['gunisigi', 'Doğal Gün Işığı'],
                     ['krem', 'Sıcak Krem'],
                     ['kontrast', 'Zarif Kontrast'],
                     ['orijinal', 'Orijinal']
                   ].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.studioFilter) o.selected = true; return o; }))
+                ]),
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Stüdyo Sahnesi (0 TL)' }),
+                  el('select', { onchange: function (e) {
+                    state.studioScene = e.target.value;
+                    if (state.studioScene === 'none') state.studioRenderMode = 'cover';
+                    else if (state.studioRenderMode === 'cover') state.studioRenderMode = state.studioCutoutDataUrl ? 'cutout' : 'editorial';
+                    drawStudioCanvas(canvasEl);
+                  } }, [
+                    ['none', 'Orijinal Fotoğraf'],
+                    ['manken', 'Stüdyo Duvarı (Işık Rays)'],
+                    ['flatlay', 'Lüks Keten Flatlay'],
+                    ['kutu', 'Hediye Kutusu (Kraft)'],
+                    ['oda', 'Gün Işığı Butik Odası'],
+                    ['solid', 'Düz Zemin Rengi']
+                  ].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.studioScene) o.selected = true; return o; }))
+                ]),
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Yerleşim Modu' }),
+                  el('select', { onchange: function (e) {
+                    state.studioRenderMode = e.target.value;
+                    if (state.studioRenderMode === 'cutout' && state.studioScene === 'none') state.studioScene = 'flatlay';
+                    drawStudioCanvas(canvasEl);
+                  } }, [
+                    ['cover', 'Tam Kadraj'],
+                    ['editorial', 'Editoryal Çerçeve'],
+                    ['cutout', 'AI Kesim (Arka Plansız)']
+                  ].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.studioRenderMode) o.selected = true; return o; }))
                 ]),
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Şeffaf Marka Logosu' }),
@@ -2555,22 +2732,18 @@
                   state.studioImgMsgType = 'info';
                   renderStudio();
                   try {
-                    var mod = await import('https://esm.sh/@imgly/background-removal@1.5.5');
-                    var fn = mod.removeBackground || (mod.default && mod.default.removeBackground) || mod.default;
-                    if (typeof fn !== 'function') throw new Error('Modül yüklenemedi');
-                    var outBlob = await fn(state.studioRawDataUrl);
-                    var pngUrl = await new Promise(function (resolve, reject) {
-                      var fr = new FileReader(); fr.onload = function () { resolve(fr.result); }; fr.onerror = reject; fr.readAsDataURL(outBlob);
-                    });
-                    state.studioRawDataUrl = pngUrl;
-                    state.studioRawMime = 'image/png';
+                    var pngUrl = await removeBgWithTimeout(state.studioRawDataUrl, 45000);
+                    state.studioCutoutDataUrl = pngUrl;
                     state.studioBgRemoved = true;
-                    state.studioImgMsg = 'Arka plan temizlendi! Yukarıdan zemin rengi seçip indirebilir veya 3\'lü Carousel alabilirsiniz.';
+                    if (state.studioScene === 'none') state.studioScene = STUDIO_SCENES[state.studioStyle] ? state.studioStyle : 'flatlay';
+                    state.studioRenderMode = 'cutout';
+                    state.studioImgMsg = 'Arka plan temizlendi! Yukarıdan 4 lüks sahneden birini veya düz zemin rengini seçebilirsiniz.';
                     state.studioImgMsgType = 'ok';
                   } catch (err) {
-                    state.studioBgRemoved = true;
-                    state.studioImgMsg = 'Otomatik arka plan silme bu cihazda açılamadı (' + (err && err.message ? err.message : 'WASM/Ağ') + '). Fotoğrafınız yumuşak lüks çerçeve moduna alındı.';
-                    state.studioImgMsgType = 'warn';
+                    if (state.studioScene === 'none') state.studioScene = STUDIO_SCENES[state.studioStyle] ? state.studioStyle : 'flatlay';
+                    state.studioRenderMode = 'editorial';
+                    state.studioImgMsg = 'Otomatik arka plan kesimi bu cihazda açılamadı. Fotoğrafınız lüks editoryal çerçeveyle sahneye yerleştirildi.';
+                    state.studioImgMsgType = 'ok';
                   } finally {
                     state.studioBgBusy = false;
                     renderStudio();

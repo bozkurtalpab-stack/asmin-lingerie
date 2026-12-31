@@ -1,4 +1,4 @@
-const CACHE_NAME = 'asmin-shell-v5';
+const CACHE_NAME = 'asmin-shell-v6';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,11 @@ const SHELL_ASSETS = [
   './manifest.webmanifest',
   './assets/asmin_rozet_yuvarlak.png',
   './assets/asmin_logo_koyu.png',
-  './assets/asmin_logo_acik.png'
+  './assets/asmin_logo_acik.png',
+  './assets/scenes/scene_manken.jpg',
+  './assets/scenes/scene_flatlay.jpg',
+  './assets/scenes/scene_kutu.jpg',
+  './assets/scenes/scene_oda.jpg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -28,8 +32,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Never cache Supabase API, auth, private storage, or dynamic esm.sh modules
-  if (url.hostname.includes('supabase.co') || url.hostname.includes('esm.sh') || url.pathname.includes('/storage/')) {
+  // Never cache Supabase API, auth, private storage, or dynamic esm.sh/imgly WASM modules
+  if (url.hostname.includes('supabase.co') || url.hostname.includes('esm.sh') || url.hostname.includes('staticimgly.com') || url.pathname.includes('/storage/')) {
     return;
   }
 
