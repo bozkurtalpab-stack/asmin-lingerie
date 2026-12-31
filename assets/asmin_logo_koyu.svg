@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 700" width="2000" height="700" role="img" aria-label="Asmin Lingerie Logo">
+  <g fill="none" stroke="#C88A7B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="540" y1="148" x2="915" y2="148"/>
+    <line x1="1085" y1="148" x2="1460" y2="148"/>
+    <path d="M1000 145 C972 120, 932 126, 940 146 C948 166, 978 160, 1000 145 Z"/>
+    <path d="M1000 145 C1028 120, 1068 126, 1060 146 C1052 166, 1022 160, 1000 145 Z"/>
+    <path d="M995 150 Q982 174 968 182"/>
+    <path d="M1005 150 Q1018 174 1032 182"/>
+    <line x1="410" y1="475" x2="675" y2="475" stroke-width="3"/>
+    <line x1="1325" y1="475" x2="1590" y2="475" stroke-width="3"/>
+  </g>
+  <circle cx="1000" cy="145" r="8" fill="#C88A7B"/>
+  <path d="M515 132 L519 144 L531 148 L519 152 L515 164 L511 152 L499 148 L511 144 Z" fill="#C88A7B"/>
+  <path d="M1485 132 L1489 144 L1501 148 L1489 152 L1485 164 L1481 152 L1469 148 L1481 144 Z" fill="#C88A7B"/>
+  <path d="M225 293 L230 310 L247 315 L230 320 L225 337 L220 320 L203 315 L220 310 Z" fill="#C88A7B"/>
+  <path d="M1775 293 L1780 310 L1797 315 L1780 320 L1775 337 L1770 320 L1753 315 L1770 310 Z" fill="#C88A7B"/>
+  <text x="1000" y="388" text-anchor="middle" font-family="Palatino Linotype, Georgia, serif" font-weight="700" font-size="210" letter-spacing="38" fill="#6B1D3A">ASMIN</text>
+  <text x="1000" y="496" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="600" font-size="56" letter-spacing="32" fill="#C88A7B">LINGERIE</text>
+  <text x="1000" y="596" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="40" letter-spacing="2" fill="#4A3038">Kendini özel hisset.</text>
+</svg>
