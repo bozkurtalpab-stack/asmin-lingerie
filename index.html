@@ -962,8 +962,16 @@
               <label for="cfgIbanNo">IBAN (TR... — Müşteri onay mesajı için)</label>
               <input id="cfgIbanNo" type="text" placeholder="TR00 0000 ..." autocapitalize="characters" />
             </div>
+            <div class="field full">
+              <label for="cfgZapierWebhook">Zapier Webhook URL (İsteğe Bağlı Otomasyon)</label>
+              <input id="cfgZapierWebhook" type="url" placeholder="https://hooks.zapier.com/hooks/catch/..." autocapitalize="none" />
+              <div style="font-size:11px;color:var(--muted);margin-top:3px;">Yeni sipariş ve kargo durumu değişikliklerini Gmail / Google Sheets'e otomatik iletir.</div>
+            </div>
           </div>
-          <button id="btnSaveShopSettings" class="btn btn-sm btn-primary btn-block" type="submit">Ayarları Kaydet</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btnSaveShopSettings" class="btn btn-sm btn-primary" style="flex:1;" type="submit">Ayarları Kaydet</button>
+            <button id="btnTestZapier" class="btn btn-sm btn-soft" type="button">🔔 Zapier Testi</button>
+          </div>
         </form>
       </div>
       <form id="formPassword">
@@ -1019,7 +1027,8 @@
         whatsappTel: '',
         instagramHandle: 'asminlingerie',
         ibanAd: '',
-        ibanNo: ''
+        ibanNo: '',
+        zapierWebhookUrl: ''
       };
 
       var state = {
@@ -1579,7 +1588,7 @@
         });
         document.getElementById('userGreeting').textContent = admin
           ? state.memberName
-          : (state.memberName + ' • Gözlemci');
+          : (state.memberName + ' • Kargo & İzleme');
       }
 
       function populateShopSettingsForm() {
@@ -1590,6 +1599,32 @@
         document.getElementById('cfgSabitKargo').value = String(state.config.sabitKargoMusteri || 110);
         document.getElementById('cfgIbanAd').value = state.config.ibanAd || '';
         document.getElementById('cfgIbanNo').value = state.config.ibanNo || '';
+        var zw = document.getElementById('cfgZapierWebhook');
+        if (zw) zw.value = state.config.zapierWebhookUrl || '';
+      }
+
+      async function notifyOrderWebhook(eventName, orderObj) {
+        try {
+          var r = await callGeminiStudio({
+            action: 'notify_order',
+            event: eventName,
+            orderId: orderObj.id || '',
+            tarih: orderObj.tarih || new Date().toISOString(),
+            musteri_ad: orderObj.musteri_ad || '',
+            urun_ad: orderObj.urun_ad || '',
+            beden: orderObj.beden || '',
+            adet: orderObj.adet || 0,
+            satis_tutari: orderObj.satis_tutari || 0,
+            net_kar: orderObj.net_kar || 0,
+            kargo_turu: orderObj.kargo_turu || '',
+            kargo_kod: orderObj.kargo_kod || '',
+            durum: orderObj.durum || '',
+            notlar: orderObj.notlar || ''
+          });
+          return r;
+        } catch (err) {
+          return { ok: false, data: { error: err && err.message ? err.message : 'Ağ hatası' } };
+        }
       }
 
       function cleanWaPhone(raw) {
@@ -1937,7 +1972,7 @@
 
       /* ---------- ORDERS ---------- */
       function renderOrderFilterChips() {
-        var statuses = ['Tümü', 'Hazırlanıyor', 'Kargoda', 'Teslim Edildi', 'İptal Edildi'];
+        var statuses = ['Tümü', 'Hazırlanıyor', 'Paket Hazır', 'Kargoda', 'Teslim Edildi', 'İptal Edildi'];
         clearAndAppend(document.getElementById('orderFilterChips'), statuses.map(function (st) {
           return el('button', {
             type: 'button',
@@ -1984,8 +2019,45 @@
         }
         var admin = isAdmin();
         clearAndAppend(wrap, list.map(function (s) {
-          var badgeCls = s.durum === 'Teslim Edildi' ? 'badge-ok' : (s.durum === 'Kargoda' ? 'badge-info' : (s.durum === 'İptal Edildi' ? 'badge-danger' : 'badge-warn'));
+          var badgeCls = s.durum === 'Teslim Edildi' ? 'badge-ok' : ((s.durum === 'Kargoda' || s.durum === 'Paket Hazır') ? 'badge-info' : (s.durum === 'İptal Edildi' ? 'badge-danger' : 'badge-warn'));
           var synced = state.kasa.some(function (k) { return k.ilgili_id === s.id && k.tip === 'gelir'; });
+          var partnerPanel = null;
+          if (!admin && s.durum !== 'İptal Edildi') {
+            var pDurSel = el('select', { 'aria-label': 'Paket ve kargo durumu', style: 'min-height:38px;padding:6px 8px;font-size:14px;' }, ['Hazırlanıyor', 'Paket Hazır', 'Kargoda', 'Teslim Edildi'].map(function (st) {
+              var o = el('option', { value: st, text: st });
+              if (st === s.durum) o.selected = true;
+              return o;
+            }));
+            var pKodIn = el('input', { type: 'text', value: s.kargo_kod || '', placeholder: 'Kargo takip kodu', style: 'min-height:38px;padding:6px 10px;font-size:14px;' });
+            var pNotIn = el('input', { type: 'text', value: s.notlar || '', placeholder: 'Paket / kargo notu (ör. kutu hazır)', style: 'min-height:38px;padding:6px 10px;font-size:14px;' });
+            var pSaveBtn = el('button', {
+              type: 'button', className: 'btn btn-sm btn-primary btn-block', text: '📦 Paket / Kargo Durumunu Kaydet',
+              onclick: async function () {
+                pSaveBtn.disabled = true;
+                var res = await sb.rpc('update_order_fulfillment', {
+                  p_order_id: s.id,
+                  p_durum: pDurSel.value,
+                  p_kargo_kod: pKodIn.value.trim(),
+                  p_notlar: pNotIn.value.trim()
+                });
+                pSaveBtn.disabled = false;
+                if (res.error) { showToast('Güncellenemedi: ' + res.error.message); return; }
+                s.durum = pDurSel.value;
+                s.kargo_kod = pKodIn.value.trim();
+                s.notlar = pNotIn.value.trim();
+                notifyOrderWebhook('fulfillment_update', s);
+                renderOrders();
+                showToast('Kargo durumu güncellendi: ' + s.durum);
+              }
+            });
+            partnerPanel = el('div', { style: 'margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--bg);display:flex;flex-direction:column;gap:6px;' }, [
+              el('strong', { style: 'font-size:12px;color:var(--primary);', text: 'Kargo & Paket Güncelleme (Ortak)' }),
+              pDurSel,
+              pKodIn,
+              pNotIn,
+              pSaveBtn
+            ]);
+          }
           return el('article', { className: 'card' }, [
             el('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;' }, [
               el('div', {}, [
@@ -2001,21 +2073,23 @@
             el('div', { style: 'font-size:12px;color:var(--muted);', text: s.odeme_kanali + ' • ' + (PAKET_ETIKET[s.paket_tipi] || 'Kutu') + ' (' + fmtTL(s.paket_maliyet) + ') • ' + s.kargo_turu }),
             s.sehir_adres ? el('div', { style: 'font-size:12px;color:var(--muted);margin-top:2px;', text: '📍 ' + s.sehir_adres + (s.telefon ? ' | ' + s.telefon : '') }) : null,
             s.kargo_kod ? el('div', { style: 'font-size:12px;color:var(--info);margin-top:2px;font-weight:600;', text: '🚚 Takip Kodu: ' + s.kargo_kod }) : null,
+            s.notlar ? el('div', { style: 'font-size:12px;color:var(--primary);margin-top:2px;', text: '📝 Not: ' + s.notlar }) : null,
             el('div', { className: 'price-strip' }, [
               el('div', {}, [el('div', { className: 'price-cell-lbl', text: 'Ürün Alış' }), el('div', { className: 'price-cell-val', text: fmtTL(s.alis_toplam) })]),
               el('div', {}, [el('div', { className: 'price-cell-lbl', text: 'Kargo' }), el('div', { className: 'price-cell-val', text: s.kargo_odeyen === 'biz' ? 'Biz: ' + fmtTL(s.kargo_maliyet) : 'Alıcı Öder' })]),
               el('div', {}, [el('div', { className: 'price-cell-lbl', text: 'Net Kâr' }), el('div', { className: 'price-cell-val ' + (Number(s.net_kar) >= 0 ? 'pos' : 'neg'), text: fmtTL(s.net_kar) })])
             ]),
+            partnerPanel,
             el('div', { className: 'card-actions', style: 'flex-wrap:wrap;' }, [
               admin ? el('select', {
                 'aria-label': 'Sipariş durumu',
                 style: 'min-height:36px;padding:4px 8px;font-size:14px;flex:1 1 130px;',
                 onchange: function (e) { updateOrderStatus(s.id, e.target.value); }
-              }, ['Hazırlanıyor', 'Kargoda', 'Teslim Edildi', 'İptal Edildi'].map(function (st) {
+              }, ['Hazırlanıyor', 'Paket Hazır', 'Kargoda', 'Teslim Edildi', 'İptal Edildi'].map(function (st) {
                 var o = el('option', { value: st, text: st });
                 if (st === s.durum) o.selected = true;
                 return o;
-              })) : el('span', { className: 'badge ' + badgeCls, style: 'min-height:36px;padding:0 12px;', text: 'Durum: ' + s.durum }),
+              })) : null,
               el('button', {
                 type: 'button', className: 'btn btn-sm btn-soft', text: '💬 WA Onay/IBAN',
                 onclick: function () {
@@ -2062,14 +2136,17 @@
       }
 
       async function updateOrderStatus(id, durum) {
-        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
+        if (!isAdmin()) { showToast('Yalnızca kargo/paket güncelleme yetkiniz var.'); return; }
         var s = state.siparisler.find(function (x) { return x.id === id; });
         if (!s) return;
         s.durum = durum;
         renderOrders();
         var res = await sb.from('orders').update({ durum: durum }).eq('id', id);
         if (res.error) showToast('Güncellenemedi: ' + res.error.message);
-        else showToast('Durum: ' + durum);
+        else {
+          notifyOrderWebhook('fulfillment_update', s);
+          showToast('Durum: ' + durum);
+        }
       }
 
       /* ---------- KASA ---------- */
@@ -3465,8 +3542,14 @@
           instagramHandle: (document.getElementById('cfgInstagram').value.trim() || 'asminlingerie').replace(/^@/, ''),
           sabitKargoMusteri: Number(document.getElementById('cfgSabitKargo').value) || 110,
           ibanAd: document.getElementById('cfgIbanAd').value.trim(),
-          ibanNo: document.getElementById('cfgIbanNo').value.trim()
+          ibanNo: document.getElementById('cfgIbanNo').value.trim(),
+          zapierWebhookUrl: document.getElementById('cfgZapierWebhook').value.trim()
         });
+        if (nextCfg.zapierWebhookUrl && nextCfg.zapierWebhookUrl.indexOf('https://hooks.zapier.com/') !== 0) {
+          btn.disabled = false;
+          showToast('Webhook adresi https://hooks.zapier.com/ ile başlamalıdır.');
+          return;
+        }
         var res = await sb.from('app_settings').upsert({ key: 'config', value: nextCfg, updated_at: new Date().toISOString() });
         btn.disabled = false;
         if (res.error) showToast('Kaydedilemedi: ' + res.error.message);
@@ -3475,6 +3558,20 @@
           renderProducts();
           showToast('Mağaza ve vitrin ayarları güncellendi.');
         }
+      });
+
+      document.getElementById('btnTestZapier').addEventListener('click', async function () {
+        if (!state.config.zapierWebhookUrl) {
+          showToast('Önce Zapier Webhook URL girip "Ayarları Kaydet"e basın.');
+          return;
+        }
+        var r = await notifyOrderWebhook('test_ping', {
+          id: 'TEST-001', musteri_ad: 'Test Bildirim', urun_ad: 'Asmin Panel Bağlantı Testi',
+          beden: 'M', adet: 1, satis_tutari: 700, net_kar: 250, kargo_turu: 'Sabit Kargo', durum: 'Paket Hazır', notlar: 'Test mesajıdır'
+        });
+        if (r.ok && r.data && r.data.delivered) showToast('Zapier testi başarıyla ulaştı!');
+        else if (r.ok && r.data && r.data.skipped) showToast('Webhook URL kayıtlı değil.');
+        else showToast('Test hatası: ' + ((r.data && r.data.error) || 'Ulaşılamadı'));
       });
 
       document.getElementById('formPassword').addEventListener('submit', async function (e) {
@@ -3639,6 +3736,16 @@
             kanal: document.getElementById('oOdeme').value,
             tutar: satis, aciklama: 'Sipariş: ' + (u ? u.ad : '') + ' (' + adet + ' ad, ' + beden + ')',
             ilgili_id: sipId
+          });
+
+          notifyOrderWebhook('new_order', {
+            id: sipId, tarih: nowIso,
+            musteri_ad: document.getElementById('oMusteri').value.trim(),
+            urun_ad: u ? u.ad : '', beden: beden, adet: adet,
+            satis_tutari: satis, net_kar: net,
+            kargo_turu: document.getElementById('oKargoTuru').value,
+            kargo_kod: document.getElementById('oKod').value.trim(),
+            durum: 'Hazırlanıyor', notlar: ''
           });
 
           document.getElementById('formOrder').reset();
