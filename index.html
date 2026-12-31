@@ -1235,8 +1235,10 @@
             if (k === 'className') n.className = attrs[k];
             else if (k === 'text') n.textContent = attrs[k];
             else if (k === 'style') n.setAttribute('style', attrs[k]);
-            else if (k.indexOf('on') === 0 && typeof attrs[k] === 'function') n.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
-            else if (attrs[k] !== undefined && attrs[k] !== null) n.setAttribute(k, String(attrs[k]));
+            else if (k === 'disabled' || k === 'checked' || k === 'selected' || k === 'readonly' || k === 'required') {
+              n[k] = Boolean(attrs[k]);
+            } else if (k.indexOf('on') === 0 && typeof attrs[k] === 'function') n.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
+            else if (attrs[k] !== undefined && attrs[k] !== null && attrs[k] !== false) n.setAttribute(k, String(attrs[k]));
           });
         }
         if (children) {
