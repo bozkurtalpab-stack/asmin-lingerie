@@ -981,8 +981,160 @@
         auditFilter: 'Tümü',
         auditSearch: '',
         calcMode: 'ig',
-        pendingPhotoFile: null
+        pendingPhotoFile: null,
+        studioProductId: '',
+        studioStyle: 'manken',
+        studioCat: 'fantezi',
+        studioNote: '',
+        studioRawDataUrl: '',
+        studioRawMime: 'image/jpeg',
+        studioFormat: '4:5',
+        studioFilter: 'gunisigi',
+        studioLogo: 'koyu',
+        studioLogoPos: 'br',
+        studioLogoScale: 28,
+        studioLogoOpacity: 92,
+        studioRibbonText: '%100 Gizli Kargo • İzmir Elden Teslim',
+        studioCaptionRes: null,
+        studioBusyImg: false,
+        studioBusyCap: false,
+        studioImgMsg: '',
+        studioImgMsgType: 'info',
+        studioCapMsg: '',
+        studioCapMsgType: 'info'
       };
+
+      var LOGO_CACHE = {};
+      function loadLogoImg(src) {
+        if (LOGO_CACHE[src] && LOGO_CACHE[src].complete) return Promise.resolve(LOGO_CACHE[src]);
+        return new Promise(function (resolve) {
+          var im = new Image();
+          im.onload = function () { LOGO_CACHE[src] = im; resolve(im); };
+          im.onerror = function () { resolve(null); };
+          im.src = src;
+        });
+      }
+
+      function inferStudioCat(kat) {
+        var s = String(kat || '').toLocaleLowerCase('tr-TR');
+        if (s.indexOf('pijama') >= 0) return 'pijama';
+        if (s.indexOf('külot') >= 0 || s.indexOf('set') >= 0) return 'kulot';
+        return 'fantezi';
+      }
+
+      function getStudioProduct() {
+        if (!state.studioProductId) return null;
+        return state.urunler.find(function (u) { return u.id === state.studioProductId; }) || null;
+      }
+
+      async function drawStudioCanvas(canvas) {
+        if (!canvas) return;
+        var dims = state.studioFormat === '9:16'
+          ? { w: 1080, h: 1920 }
+          : (state.studioFormat === '1:1' ? { w: 1080, h: 1080 } : { w: 1080, h: 1350 });
+        canvas.width = dims.w;
+        canvas.height = dims.h;
+        var ctx = canvas.getContext('2d');
+
+        // Background
+        ctx.fillStyle = '#F6EFE9';
+        ctx.fillRect(0, 0, dims.w, dims.h);
+
+        // Draw product photo with cover crop + optional boutique filter
+        if (state.studioRawDataUrl) {
+          var img = await new Promise(function (resolve) {
+            var im = new Image();
+            im.onload = function () { resolve(im); };
+            im.onerror = function () { resolve(null); };
+            im.src = state.studioRawDataUrl;
+          });
+          if (img) {
+            var ir = img.width / img.height;
+            var cr = dims.w / dims.h;
+            var sx = 0, sy = 0, sw = img.width, sh = img.height;
+            if (ir > cr) { sw = img.height * cr; sx = (img.width - sw) / 2; }
+            else { sh = img.width / cr; sy = (img.height - sh) / 2; }
+            ctx.save();
+            if (state.studioFilter === 'gunisigi') ctx.filter = 'brightness(1.06) contrast(0.98) saturate(1.05)';
+            else if (state.studioFilter === 'krem') ctx.filter = 'brightness(1.05) contrast(0.95) sepia(0.12) saturate(1.02)';
+            else if (state.studioFilter === 'kontrast') ctx.filter = 'brightness(1.02) contrast(1.08) saturate(1.08)';
+            else ctx.filter = 'none';
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dims.w, dims.h);
+            ctx.restore();
+          }
+        } else {
+          ctx.fillStyle = '#6B1D3A';
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 42px Georgia, serif';
+          ctx.fillText('Önce Fotoğraf Seçin', dims.w / 2, dims.h / 2 - 20);
+          ctx.fillStyle = '#6C5B61';
+          ctx.font = '30px sans-serif';
+          ctx.fillText('Yukarıdan yükleyin veya Gemini ile üretin', dims.w / 2, dims.h / 2 + 34);
+        }
+
+        // Bottom ribbon bar (optional)
+        var ribbon = (state.studioRibbonText || '').trim();
+        var ribbonH = ribbon ? 88 : 0;
+        if (ribbon) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(107, 29, 58, 0.88)';
+          ctx.fillRect(0, dims.h - ribbonH, dims.w, ribbonH);
+          ctx.fillStyle = '#FAF6F2';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '600 32px -apple-system, Segoe UI, Arial, sans-serif';
+          ctx.fillText(ribbon.slice(0, 56), dims.w / 2, dims.h - ribbonH / 2);
+          ctx.restore();
+        }
+
+        // Logo overlay
+        var logoMap = {
+          koyu: './assets/asmin_logo_koyu.png',
+          acik: './assets/asmin_logo_acik.png',
+          rozet: './assets/asmin_rozet_yuvarlak.png'
+        };
+        if (state.studioLogo !== 'yok' && logoMap[state.studioLogo]) {
+          var lImg = await loadLogoImg(logoMap[state.studioLogo]);
+          if (lImg) {
+            var pct = Math.max(0.14, Math.min(0.5, (Number(state.studioLogoScale) || 28) / 100));
+            var lw = dims.w * pct;
+            var lh = lw * (lImg.height / lImg.width);
+            var pad = 42;
+            var lx = dims.w - lw - pad;
+            var ly = dims.h - ribbonH - lh - pad;
+            if (state.studioLogoPos === 'bl') { lx = pad; ly = dims.h - ribbonH - lh - pad; }
+            else if (state.studioLogoPos === 'tc') { lx = (dims.w - lw) / 2; ly = pad + (state.studioFormat === '9:16' ? 120 : 0); }
+            else if (state.studioLogoPos === 'bc') { lx = (dims.w - lw) / 2; ly = dims.h - ribbonH - lh - pad; }
+            ctx.save();
+            ctx.globalAlpha = Math.max(0.3, Math.min(1, (Number(state.studioLogoOpacity) || 92) / 100));
+            ctx.drawImage(lImg, lx, ly, lw, lh);
+            ctx.restore();
+          }
+        }
+      }
+
+      async function callGeminiStudio(payload) {
+        var sessRes = await sb.auth.getSession();
+        var token = sessRes.data && sessRes.data.session ? sessRes.data.session.access_token : '';
+        if (!token) throw new Error('Oturum bulunamadı. Lütfen yeniden giriş yapın.');
+        var res = await fetch(SUPABASE_URL + '/functions/v1/gemini-studio', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_KEY,
+            'Authorization': 'Bearer ' + token
+          },
+          body: JSON.stringify(payload)
+        });
+        var data = {};
+        try { data = await res.json(); } catch (e) {}
+        return { ok: res.ok, status: res.status, data: data };
+      }
+
+      function stripDataUrlPrefix(dataUrl) {
+        var parts = String(dataUrl || '').split(',');
+        return parts.length === 2 ? parts[1] : '';
+      }
 
       var PAKET_ETIKET = { opak_poset: 'Opak Poşet', kucuk_kutu: 'Küçük Kutu', buyuk_kutu: 'Büyük Kutu' };
       var BEDEN_SABLON = {
@@ -1585,29 +1737,349 @@
 
       /* ---------- STUDIO ---------- */
       function renderStudio() {
-        var subs = [{ id: 'prompt', label: 'AI Prompt' }, { id: 'beden', label: 'Beden Rehberi' }, { id: 'dm', label: 'DM Şablonları' }];
+        var subs = [{ id: 'prompt', label: 'AI & Fotoğraf Stüdyosu' }, { id: 'beden', label: 'Beden Rehberi' }, { id: 'dm', label: 'DM Şablonları' }];
         clearAndAppend(document.getElementById('studioSubtabs'), subs.map(function (s) {
           return el('button', { type: 'button', className: 'btn btn-sm ' + (state.studyoAlt === s.id ? 'btn-primary' : ''), text: s.label, onclick: function () { state.studyoAlt = s.id; renderStudio(); } });
         }));
         var body = document.getElementById('studioBody');
         if (state.studyoAlt === 'prompt') {
-          var st = PROMPT_TEMPLATES[state.seciliPromptStil];
-          var enP = st.en[state.seciliPromptKat];
-          var trP = st.tr[state.seciliPromptKat];
-          clearAndAppend(body, el('div', { className: 'card' }, [
-            el('h2', { text: '0 TL Sansürsüz Gemini Prompt Üretici' }),
-            el('div', { className: 'form-grid' }, [
-              el('div', { className: 'field' }, [el('label', { text: 'Kategori' }), el('select', { onchange: function (e) { state.seciliPromptKat = e.target.value; renderStudio(); } }, [['fantezi', 'Fantezi / Sütyen'], ['pijama', 'Kadın Pijama'], ['kulot', 'Külot Seti'], ['kutu', 'Kutu & Paket']].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.seciliPromptKat) o.selected = true; return o; }))]),
-              el('div', { className: 'field' }, [el('label', { text: 'Çekim Stili' }), el('select', { onchange: function (e) { state.seciliPromptStil = e.target.value; renderStudio(); } }, Object.keys(PROMPT_TEMPLATES).map(function (k) { var o = el('option', { value: k, text: PROMPT_TEMPLATES[k].baslik }); if (k === state.seciliPromptStil) o.selected = true; return o; }))])
+          if (!isAdmin()) {
+            clearAndAppend(body, el('div', { className: 'card' }, [
+              el('h2', { text: 'AI & Fotoğraf Stüdyosu' }),
+              el('div', { className: 'callout info', text: 'Gözlemci modu: AI görsel/metin üretimi ve fotoğraf kaydetme yalnızca yönetici (Aslı) hesabına açıktır. Beden Rehberi ve DM Şablonlarını kopyalamak için kullanabilirsiniz.' })
+            ]));
+            return;
+          }
+
+          var prodOpts = [el('option', { value: '', text: '— İsteğe bağlı: Katalogdan ürün seç —' })].concat(
+            state.urunler.map(function (u) {
+              var o = el('option', { value: u.id, text: u.kod + ' • ' + u.ad });
+              if (u.id === state.studioProductId) o.selected = true;
+              return o;
+            })
+          );
+
+          var canvasEl = el('canvas', {
+            id: 'studioCanvas',
+            style: 'width:100%;max-width:340px;height:auto;display:block;margin:8px auto 10px;border-radius:14px;border:1px solid var(--border);background:#F6EFE9;box-shadow:var(--shadow);'
+          });
+
+          var fileInput = el('input', {
+            type: 'file',
+            accept: 'image/*',
+            onchange: async function (e) {
+              var f = e.target.files && e.target.files[0];
+              if (!f) return;
+              try {
+                var blob = await compressToBlob(f, 1024);
+                var dataUrl = await new Promise(function (resolve, reject) {
+                  var fr = new FileReader();
+                  fr.onload = function () { resolve(fr.result); };
+                  fr.onerror = reject;
+                  fr.readAsDataURL(blob);
+                });
+                state.studioRawDataUrl = dataUrl;
+                state.studioRawMime = 'image/jpeg';
+                state.studioImgMsg = 'Fotoğraf yüklendi (' + Math.round(blob.size / 1024) + ' KB). Doğrudan düzenleyebilir veya Gemini ile yenileyebilirsiniz.';
+                state.studioImgMsgType = 'ok';
+                renderStudio();
+              } catch (err) {
+                showToast('Fotoğraf okunamadı.');
+              }
+            }
+          });
+
+          var capNodes = [];
+          if (state.studioCapMsg) {
+            capNodes.push(el('div', { className: 'callout ' + (state.studioCapMsgType || 'info'), text: state.studioCapMsg }));
+          }
+          if (state.studioCaptionRes) {
+            var cr = state.studioCaptionRes;
+            if (cr.instagramCaption) {
+              capNodes.push(el('strong', { style: 'font-size:12px;color:var(--primary);display:block;margin-top:10px;', text: 'Instagram Gönderi Metni:' }));
+              capNodes.push(el('div', { className: 'msg-box', text: cr.instagramCaption + (cr.hashtags ? '\n\n' + cr.hashtags : '') }));
+              capNodes.push(el('button', { type: 'button', className: 'btn btn-sm btn-soft btn-block', text: 'Gönderi Metnini Kopyala', onclick: function () { copyText(cr.instagramCaption + (cr.hashtags ? '\n\n' + cr.hashtags : ''), 'Gönderi metni'); } }));
+            }
+            if (cr.reelsHook) {
+              capNodes.push(el('strong', { style: 'font-size:12px;color:var(--primary);display:block;margin-top:10px;', text: 'Reels Kapak / Açılış Kancası:' }));
+              capNodes.push(el('div', { className: 'msg-box', text: cr.reelsHook }));
+              capNodes.push(el('button', { type: 'button', className: 'btn btn-sm btn-soft btn-block', text: 'Reels Kancasını Kopyala', onclick: function () { copyText(cr.reelsHook, 'Reels kancası'); } }));
+            }
+            if (cr.dmReply) {
+              capNodes.push(el('strong', { style: 'font-size:12px;color:var(--primary);display:block;margin-top:10px;', text: 'Satış Kapatan DM Cevabı:' }));
+              capNodes.push(el('div', { className: 'msg-box', text: cr.dmReply }));
+              capNodes.push(el('button', { type: 'button', className: 'btn btn-sm btn-primary btn-block', text: 'DM Cevabını Kopyala', onclick: function () { copyText(cr.dmReply, 'DM cevabı'); } }));
+            }
+            if (cr.modelUsed) {
+              capNodes.push(el('div', { style: 'font-size:11px;color:var(--muted);margin-top:6px;text-align:right;', text: 'Model: ' + cr.modelUsed }));
+            }
+          }
+
+          clearAndAppend(body, el('div', { className: 'cards-grid' }, [
+            /* Kart 1: Ürün + Fotoğraf + Gemini Görsel Üretim */
+            el('div', { className: 'card' }, [
+              el('h2', { text: '1) Ürün & Gemini Görsel Üret' }),
+              el('div', { className: 'field' }, [
+                el('label', { text: 'Katalogdan Ürün (İsteğe Bağlı)' }),
+                el('select', {
+                  onchange: function (e) {
+                    state.studioProductId = e.target.value;
+                    var p = getStudioProduct();
+                    if (p) {
+                      state.studioCat = inferStudioCat(p.kategori);
+                      var fiyat = Number(p.satis) > 0 ? p.satis : p.onerilen_satis;
+                      state.studioRibbonText = (fiyat > 0 ? fmtTL(fiyat) + ' • ' : '') + '%100 Gizli Kargo';
+                    }
+                    renderStudio();
+                  }
+                }, prodOpts)
+              ]),
+              el('div', { className: 'field' }, [
+                el('label', { text: 'Ürün Fotoğrafı Yükle (Kamera / Galeri)' }),
+                fileInput
+              ]),
+              el('div', { className: 'form-grid' }, [
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Kategori' }),
+                  el('select', { onchange: function (e) { state.studioCat = e.target.value; } }, [
+                    ['fantezi', 'Fantezi / Sütyen'],
+                    ['pijama', 'Kadın Pijama'],
+                    ['kulot', 'Külot Seti'],
+                    ['kutu', 'Kutu & Paket']
+                  ].map(function (pair) {
+                    var o = el('option', { value: pair[0], text: pair[1] });
+                    if (pair[0] === state.studioCat) o.selected = true;
+                    return o;
+                  }))
+                ]),
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Çekim Stili' }),
+                  el('select', { onchange: function (e) { state.studioStyle = e.target.value; } }, Object.keys(PROMPT_TEMPLATES).map(function (k) {
+                    var o = el('option', { value: k, text: PROMPT_TEMPLATES[k].baslik });
+                    if (k === state.studioStyle) o.selected = true;
+                    return o;
+                  }))
+                ])
+              ]),
+              el('div', { className: 'field' }, [
+                el('label', { text: 'Ek İstek (İsteğe Bağlı)' }),
+                el('input', {
+                  type: 'text',
+                  value: state.studioNote,
+                  placeholder: 'Örn: sıcak krem zemin, yanında beyaz gül olsun',
+                  oninput: function (e) { state.studioNote = e.target.value; }
+                })
+              ]),
+              el('button', {
+                type: 'button',
+                className: 'btn btn-primary btn-block',
+                disabled: state.studioBusyImg,
+                text: state.studioBusyImg ? 'Gemini görsel üretiyor...' : '✨ Gemini ile Stüdyo Görseli Üret',
+                onclick: async function () {
+                  if (!state.studioRawDataUrl) {
+                    state.studioImgMsg = 'Önce yukarıdan bir ürün fotoğrafı yükleyin.';
+                    state.studioImgMsgType = 'warn';
+                    renderStudio();
+                    return;
+                  }
+                  state.studioBusyImg = true;
+                  state.studioImgMsg = 'Gemini görseli hazırlanıyor (10–30 sn sürebilir)...';
+                  state.studioImgMsgType = 'info';
+                  renderStudio();
+                  try {
+                    var r = await callGeminiStudio({
+                      action: 'generate_image',
+                      imageBase64: stripDataUrlPrefix(state.studioRawDataUrl),
+                      mimeType: state.studioRawMime,
+                      category: state.studioCat,
+                      style: state.studioStyle,
+                      customNote: state.studioNote
+                    });
+                    if (r.ok && r.data && r.data.imageBase64) {
+                      var m = r.data.mimeType || 'image/png';
+                      state.studioRawMime = m;
+                      state.studioRawDataUrl = 'data:' + m + ';base64,' + r.data.imageBase64;
+                      state.studioImgMsg = 'Harika! Görsel üretildi (' + (r.data.modelUsed || 'Gemini') + '). Aşağıdan logo ekleyip indirebilirsiniz.';
+                      state.studioImgMsgType = 'ok';
+                    } else {
+                      state.studioImgMsg = (r.data && r.data.error) ? r.data.error : 'Görsel üretilemedi.';
+                      state.studioImgMsgType = (r.status === 402 || r.status === 503) ? 'warn' : 'danger';
+                    }
+                  } catch (err) {
+                    state.studioImgMsg = 'Bağlantı hatası: ' + (err && err.message ? err.message : 'Bilinmiyor');
+                    state.studioImgMsgType = 'danger';
+                  } finally {
+                    state.studioBusyImg = false;
+                    renderStudio();
+                  }
+                }
+              }),
+              state.studioImgMsg ? el('div', { className: 'callout ' + state.studioImgMsgType, style: 'margin-top:10px;', text: state.studioImgMsg }) : null
             ]),
-            el('div', { className: 'callout warn', text: '📸 ' + st.ipucu }),
-            el('strong', { style: 'font-size:12px;color:var(--primary);', text: 'İngilizce Prompt (en düşük sansür / en yüksek doku):' }),
-            el('div', { className: 'prompt-box', text: enP }),
-            el('button', { type: 'button', className: 'btn btn-primary btn-block', text: 'İngilizce Promptu Kopyala', onclick: function () { copyText(enP, 'İngilizce prompt'); } }),
-            el('strong', { style: 'font-size:12px;color:var(--primary);display:block;margin-top:12px;', text: 'Türkçe Alternatif:' }),
-            el('div', { className: 'msg-box', text: trP }),
-            el('button', { type: 'button', className: 'btn btn-soft btn-block', text: 'Türkçe Promptu Kopyala', onclick: function () { copyText(trP, 'Türkçe prompt'); } })
+
+            /* Kart 2: Dahili 0 TL Logo, Ton & Instagram Boyut Stüdyosu (Canva'sız!) */
+            el('div', { className: 'card' }, [
+              el('h2', { text: '2) Logo, Ton & Boyut Stüdyosu (0 TL)' }),
+              canvasEl,
+              el('div', { className: 'form-grid' }, [
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Instagram Boyutu' }),
+                  el('select', { onchange: function (e) { state.studioFormat = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                    ['4:5', '4:5 Post (1080×1350)'],
+                    ['9:16', '9:16 Reels (1080×1920)'],
+                    ['1:1', '1:1 Kare (1080×1080)']
+                  ].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.studioFormat) o.selected = true; return o; }))
+                ]),
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Işık / Butik Ton' }),
+                  el('select', { onchange: function (e) { state.studioFilter = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                    ['gunisigi', 'Doğal Gün Işığı'],
+                    ['krem', 'Sıcak Krem'],
+                    ['kontrast', 'Zarif Kontrast'],
+                    ['orijinal', 'Orijinal']
+                  ].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.studioFilter) o.selected = true; return o; }))
+                ]),
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Şeffaf Marka Logosu' }),
+                  el('select', { onchange: function (e) { state.studioLogo = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                    ['koyu', 'Koyu Logo (Açık Zemin)'],
+                    ['acik', 'Açık Logo (Koyu Zemin)'],
+                    ['rozet', 'Yuvarlak Rozet'],
+                    ['yok', 'Logosuz']
+                  ].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.studioLogo) o.selected = true; return o; }))
+                ]),
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Logo Konumu' }),
+                  el('select', { onchange: function (e) { state.studioLogoPos = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                    ['br', 'Sağ Alt'],
+                    ['bl', 'Sol Alt'],
+                    ['tc', 'Üst Orta'],
+                    ['bc', 'Alt Orta']
+                  ].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.studioLogoPos) o.selected = true; return o; }))
+                ]),
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Logo Boyutu (%' + state.studioLogoScale + ')' }),
+                  el('input', {
+                    type: 'range', min: '16', max: '48', value: String(state.studioLogoScale),
+                    oninput: function (e) { state.studioLogoScale = Number(e.target.value); e.target.previousSibling.textContent = 'Logo Boyutu (%' + state.studioLogoScale + ')'; drawStudioCanvas(canvasEl); }
+                  })
+                ]),
+                el('div', { className: 'field' }, [
+                  el('label', { text: 'Logo Opaklık (%' + state.studioLogoOpacity + ')' }),
+                  el('input', {
+                    type: 'range', min: '45', max: '100', value: String(state.studioLogoOpacity),
+                    oninput: function (e) { state.studioLogoOpacity = Number(e.target.value); e.target.previousSibling.textContent = 'Logo Opaklık (%' + state.studioLogoOpacity + ')'; drawStudioCanvas(canvasEl); }
+                  })
+                ])
+              ]),
+              el('div', { className: 'field' }, [
+                el('label', { text: 'Alt Bilgi Şeridi (Boş bırakırsanız şerit kalkar)' }),
+                el('input', {
+                  type: 'text',
+                  value: state.studioRibbonText,
+                  placeholder: 'Örn: %100 Gizli Kargo • İzmir Elden Teslim',
+                  oninput: function (e) { state.studioRibbonText = e.target.value; drawStudioCanvas(canvasEl); }
+                })
+              ]),
+              el('div', { className: 'card-actions' }, [
+                el('button', {
+                  type: 'button', className: 'btn btn-primary',
+                  text: '⬇️ Hazır Görseli İndir',
+                  onclick: async function () {
+                    if (!state.studioRawDataUrl) { showToast('Önce bir fotoğraf yükleyin.'); return; }
+                    await drawStudioCanvas(canvasEl);
+                    canvasEl.toBlob(function (blob) {
+                      if (!blob) return;
+                      var url = URL.createObjectURL(blob);
+                      var a = document.createElement('a');
+                      a.href = url;
+                      var p = getStudioProduct();
+                      a.download = 'asmin_' + (p ? p.kod : 'gorsel') + '_' + state.studioFormat.replace(':', 'x') + '.jpg';
+                      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                      URL.revokeObjectURL(url);
+                      showToast('Görsel indirildi!');
+                    }, 'image/jpeg', 0.92);
+                  }
+                }),
+                el('button', {
+                  type: 'button', className: 'btn btn-soft',
+                  text: '💾 Ürüne Kaydet',
+                  onclick: async function () {
+                    var p = getStudioProduct();
+                    if (!p) { showToast('Önce Kart 1\'den katalog ürünü seçin.'); return; }
+                    if (!state.studioRawDataUrl) { showToast('Önce bir fotoğraf yükleyin.'); return; }
+                    await drawStudioCanvas(canvasEl);
+                    var blob = await new Promise(function (resolve) { canvasEl.toBlob(resolve, 'image/jpeg', 0.85); });
+                    if (!blob) { showToast('Görsel hazırlanamadı.'); return; }
+                    var fotoPath = 'products/' + p.id + '_' + Date.now() + '.jpg';
+                    var up = await sb.storage.from(BUCKET).upload(fotoPath, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true });
+                    if (up.error) { showToast('Yükleme hatası: ' + up.error.message); return; }
+                    var pr = await sb.from('products').update({ foto_path: fotoPath, updated_at: new Date().toISOString() }).eq('id', p.id);
+                    if (pr.error) { showToast('Ürün güncellenemedi: ' + pr.error.message); return; }
+                    p.foto_path = fotoPath;
+                    await hydrateSignedUrls([fotoPath]);
+                    renderProducts();
+                    showToast(p.ad + ' fotoğrafı kaydedildi!');
+                  }
+                })
+              ])
+            ]),
+
+            /* Kart 3: Canlı Gemini Metin / Caption / DM */
+            el('div', { className: 'card', style: 'grid-column: 1 / -1;' }, [
+              el('h2', { text: '3) Gemini ile Instagram Açıklaması & DM Metni' }),
+              el('p', { style: 'color:var(--muted);margin-top:0;', text: 'Yüklediğiniz fotoğrafı ve seçili ürün bilgisini analiz edip telifsiz, gizli kargo vurgulu satış metinlerini tek tıkla üretir (Ücretsiz Gemini katmanında da çalışır).' }),
+              el('button', {
+                type: 'button',
+                className: 'btn btn-primary btn-block',
+                disabled: state.studioBusyCap,
+                text: state.studioBusyCap ? 'Gemini metin yazıyor...' : '🪄 Gemini ile Açıklama, Reels Kancası & DM Üret',
+                onclick: async function () {
+                  var p = getStudioProduct();
+                  if (!p && !state.studioRawDataUrl) {
+                    state.studioCapMsg = 'Lütfen katalogdan bir ürün seçin veya ürün fotoğrafı yükleyin.';
+                    state.studioCapMsgType = 'warn';
+                    renderStudio();
+                    return;
+                  }
+                  state.studioBusyCap = true;
+                  state.studioCapMsg = 'Gemini metinleri hazırlanıyor...';
+                  state.studioCapMsgType = 'info';
+                  renderStudio();
+                  try {
+                    var bList = p ? Object.keys(p.bedenler || {}).filter(function (b) { return Number(p.bedenler[b]) > 0; }).join(', ') : '';
+                    var fiyat = p ? (Number(p.satis) > 0 ? p.satis : p.onerilen_satis) : '';
+                    var r = await callGeminiStudio({
+                      action: 'caption',
+                      productName: p ? p.ad : '',
+                      category: p ? p.kategori : state.studioCat,
+                      price: fiyat ? String(fiyat) : '',
+                      sizes: bList,
+                      extraNote: state.studioNote,
+                      imageBase64: state.studioRawDataUrl ? stripDataUrlPrefix(state.studioRawDataUrl) : '',
+                      mimeType: state.studioRawMime
+                    });
+                    if (r.ok && r.data) {
+                      state.studioCaptionRes = r.data;
+                      state.studioCapMsg = 'Metinler hazır! Tek tıkla kopyalayıp Instagram veya DM\'e yapıştırabilirsiniz.';
+                      state.studioCapMsgType = 'ok';
+                    } else {
+                      state.studioCapMsg = (r.data && r.data.error) ? r.data.error : 'Metin üretilemedi.';
+                      state.studioCapMsgType = (r.status === 503 || r.status === 402) ? 'warn' : 'danger';
+                    }
+                  } catch (err) {
+                    state.studioCapMsg = 'Bağlantı hatası: ' + (err && err.message ? err.message : 'Bilinmiyor');
+                    state.studioCapMsgType = 'danger';
+                  } finally {
+                    state.studioBusyCap = false;
+                    renderStudio();
+                  }
+                }
+              })
+            ].concat(capNodes))
           ]));
+
+          drawStudioCanvas(canvasEl);
         } else if (state.studyoAlt === 'beden') {
           clearAndAppend(body, el('div', { className: 'card' }, [
             el('h2', { text: 'Boy-Kilo & Göğüs Altı Beden Rehberi' }),
