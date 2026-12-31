@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#FAF6F2" />
+  <meta name="description" content="Asmin Lingerie canlı ürün kataloğu. %100 gizli paketleme, İzmir Buca elden teslim ve Türkiye geneli indirimli sabit kargo." />
+  <link rel="icon" type="image/png" href="./assets/asmin_rozet_yuvarlak.png" />
+  <link rel="apple-touch-icon" href="./assets/asmin_rozet_yuvarlak.png" />
+  <title>Asmin Lingerie | Canlı Katalog</title>
+  <style>
+    :root {
+      --bg: #FAF6F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F4ECE5;
+      --primary: #6B1D3A;
+      --primary-dark: #4F142A;
+      --primary-soft: #F6E9EE;
+      --accent: #C88A7B;
+      --ink: #23191D;
+      --muted: #6C5B61;
+      --border: #E8DDD6;
+      --ok: #1E6B4B;
+      --ok-bg: #E7F5EE;
+      --warn: #9A5B13;
+      --warn-bg: #FEF3E2;
+      --radius: 18px;
+      --shadow: 0 4px 18px rgba(35, 25, 29, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    html {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+      background: var(--bg);
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      line-height: 1.45;
+      padding-bottom: calc(28px + env(safe-area-inset-bottom));
+    }
+
+    button, a.btn-link {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(250, 246, 242, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    }
+    .topbar-in {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--primary);
+      min-width: 0;
+    }
+    .brand-logo {
+      height: 36px;
+      width: auto;
+      display: block;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-wa {
+      background: #1E6B4B;
+      border-color: #1E6B4B;
+      color: #FFFFFF;
+    }
+    .btn-soft {
+      background: var(--primary-soft);
+      border-color: #E7CDD7;
+      color: var(--primary);
+    }
+    .btn-sm { min-height: 36px; padding: 6px 11px; font-size: 12.5px; }
+    .btn-block { width: 100%; }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 14px 14px 0;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #6B1D3A 0%, #8C2D4F 58%, #B06A72 100%);
+      color: #FFFFFF;
+      border-radius: 22px;
+      padding: 18px 16px;
+      box-shadow: 0 10px 28px rgba(107, 29, 58, 0.18);
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      margin: 0 0 6px;
+      font-family: "Palatino Linotype", Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .hero p {
+      margin: 0 0 12px;
+      font-size: 13.5px;
+      color: rgba(255, 255, 255, 0.92);
+    }
+    .trust-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .trust-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #FFFFFF;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .search-input {
+      width: 100%;
+      font-size: 16px;
+      font-family: inherit;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(107, 29, 58, 0.12);
+    }
+
+    .chip-strip {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .chip-strip::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto;
+      min-height: 36px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .result-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (min-width: 720px) {
+      .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    }
+    @media (min-width: 980px) {
+      .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 360px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .prod-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .media-box {
+      position: relative;
+      aspect-ratio: 4 / 5;
+      background: linear-gradient(160deg, #F6EDE6 0%, #EFE2E6 100%);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .media-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .media-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px;
+      text-align: center;
+      color: var(--primary);
+    }
+    .media-placeholder img {
+      width: 66px;
+      height: 66px;
+      object-fit: contain;
+      opacity: 0.9;
+    }
+    .media-placeholder span {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.2px;
+    }
+    .code-tag {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(107, 29, 58, 0.14);
+    }
+    .low-tag {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 999px;
+      border: 1px solid #F3D19E;
+    }
+
+    .card-body {
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+    }
+    .cat-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: var(--accent);
+    }
+    .prod-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+      line-height: 1.3;
+      min-height: 2.6em;
+    }
+    .prod-price {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .size-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .size-pill {
+      min-height: 30px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .size-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+    .card-cta {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 4px;
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 18px;
+      padding: 28px 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .footer {
+      max-width: 1080px;
+      margin: 26px auto 0;
+      padding: 16px 14px 0;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .footer a { color: var(--primary); font-weight: 600; text-decoration: none; }
+
+    dialog.sheet {
+      width: min(520px, calc(100vw - 24px));
+      max-height: 86dvh;
+      border: none;
+      border-radius: 22px;
+      padding: 0;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 24px 60px rgba(35, 25, 29, 0.24);
+      overflow: hidden;
+    }
+    dialog.sheet::backdrop {
+      background: rgba(35, 25, 29, 0.45);
+      backdrop-filter: blur(3px);
+    }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .sheet-head h2 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--primary);
+    }
+    .sheet-body {
+      padding: 14px 16px 18px;
+      overflow-y: auto;
+      max-height: calc(86dvh - 60px);
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--surface-soft);
+      color: var(--primary);
+      font-weight: 700;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      background: #23191D;
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 90;
+      max-width: calc(100vw - 28px);
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand-link" href="./vitrin.html" aria-label="Asmin Lingerie Katalog">
+        <img class="brand-logo" src="./assets/asmin_logo_koyu.png" alt="Asmin Lingerie" />
+      </a>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="btnSizeGuide" class="btn btn-sm btn-soft" type="button">📏 Beden Rehberi</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" aria-label="Mağaza Güvenceleri">
+      <h1>Zarafet &amp; Konfor, Kapınızda</h1>
+      <p id="heroNote">%100 gizli paketleme ile dışarıdan içeriği belli olmadan gönderilir. Bedeninizi seçip tek tıkla sipariş mesajı oluşturabilirsiniz.</p>
+      <div class="trust-strip">
+        <span class="trust-pill">🔒 %100 Gizli Paket</span>
+        <span class="trust-pill">📍 İzmir Buca Elden Teslim</span>
+        <span id="shipPill" class="trust-pill">🚚 İndirimli Sabit Kargo</span>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Arama ve filtreleme">
+      <input id="searchBox" class="search-input" type="search" placeholder="Ürün veya kod ara..." enterkeyhint="search" />
+      <div id="catChips" class="chip-strip"></div>
+    </section>
+
+    <div class="result-meta">
+      <span id="countText">Katalog yükleniyor...</span>
+      <span id="igHandleText">@asminlingerie</span>
+    </div>
+
+    <div id="catalogGrid" class="grid"></div>
+
+    <footer class="footer">
+      <div id="footerLine">Asmin Lingerie • İzmir / Buca</div>
+      <div>
+        <a id="footerIgLink" href="https://instagram.com/asminlingerie" target="_blank" rel="noopener noreferrer">Instagram'da Takip Et</a>
+      </div>
+    </footer>
+  </main>
+
+  <dialog id="dlgSizeGuide" class="sheet">
+    <div class="sheet-head">
+      <h2>Beden Rehberi</h2>
+      <button id="btnCloseSizeGuide" class="btn btn-sm" type="button">Kapat</button>
+    </div>
+    <div class="sheet-body">
+      <strong style="display:block;margin-bottom:6px;color:var(--primary);font-size:13.5px;">Pijama &amp; Ev Giyim (Boy-Kilo Referansı)</strong>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Beden</th><th>Kilo Aralığı</th><th>Kalıp Notu</th></tr></thead>
+          <tbody>
+            <tr><td>S (36)</td><td>48–56 kg</td><td>Rahat kesim</td></tr>
+            <tr><td>M (38)</td><td>56–64 kg</td><td>En çok tercih edilen</td></tr>
+            <tr><td>L (40)</td><td>64–72 kg</td><td>Tam kalıp</td></tr>
+            <tr><td>XL (42)</td><td>72–82 kg</td><td>Esnek rahat kalıp</td></tr>
+            <tr><td>2XL / Battal</td><td>82–98 kg</td><td>Konforlu geniş kalıp</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <strong style="display:block;margin-bottom:6px;color:var(--primary);font-size:13.5px;">Sütyen Takımları (Göğüs Altı Ölçüsü)</strong>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Beden</th><th>Göğüs Altı</th><th>Kalıp Notu</th></tr></thead>
+          <tbody>
+            <tr><td>75B</td><td>73–77 cm</td><td>Destekli B kap</td></tr>
+            <tr><td>80B</td><td>78–82 cm</td><td>Standart B kap</td></tr>
+            <tr><td>85B</td><td>83–87 cm</td><td>En çok sorulan</td></tr>
+            <tr><td>90B</td><td>88–92 cm</td><td>Rahat sırt</td></tr>
+            <tr><td>95B</td><td>93–97 cm</td><td>Geniş destek</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin:0;">Emin olamadığınız ürünlerde boy ve kilonuzu mesaj olarak iletirseniz size en uygun bedeni birlikte seçebiliriz.</p>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var SUPABASE_URL = 'https://yjmbygeikvemgxjjemco.supabase.co';
+      var SUPABASE_KEY = 'sb_publishable_iqDTeMFgTzYtcShbrafgTA_PYvi4P-7';
+      var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+      });
+
+      var state = {
+        products: [],
+        shop: {
+          instagram_handle: 'asminlingerie',
+          whatsapp_tel: '',
+          sabit_kargo_musteri: 110,
+          kargo_notu: '%100 Gizli Paketleme • İzmir Buca Elden Teslim • Türkiye Geneli İndirimli Sabit Kargo'
+        },
+        activeCat: 'Tümü',
+        search: '',
+        selectedSize: {}
+      };
+
+      function el(tag, attrs, children) {
+        var n = document.createElement(tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) {
+            var v = attrs[k];
+            if (k === 'text') n.textContent = String(v);
+            else if (k === 'className') n.className = v;
+            else if (k.indexOf('on') === 0 && typeof v === 'function') n.addEventListener(k.slice(2).toLowerCase(), v);
+            else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? '' : String(v));
+          });
+        }
+        if (Array.isArray(children)) {
+          children.forEach(function (c) {
+            if (c !== null && c !== undefined && c !== false) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+          });
+        } else if (children) {
+          n.appendChild(typeof children === 'string' ? document.createTextNode(children) : children);
+        }
+        return n;
+      }
+
+      function clearAndAppend(parent, nodes) {
+        parent.replaceChildren();
+        if (Array.isArray(nodes)) {
+          nodes.forEach(function (n) { if (n) parent.appendChild(n); });
+        } else if (nodes) {
+          parent.appendChild(nodes);
+        }
+      }
+
+      function fmtTL(val) {
+        var num = Number(val) || 0;
+        return num.toLocaleString('tr-TR', { maximumFractionDigits: 0 }) + ' TL';
+      }
+
+      function cleanWaPhone(raw) {
+        var digits = String(raw || '').replace(/\D+/g, '');
+        if (!digits) return '';
+        if (digits.length === 10 && digits.charAt(0) === '5') return '90' + digits;
+        if (digits.length === 11 && digits.charAt(0) === '0') return '9' + digits;
+        return digits;
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        var t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2400);
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast(label + ' kopyalandı!');
+          }).catch(function () {
+            fallbackCopy(text, label);
+          });
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast(label + ' kopyalandı!'); }
+        catch (e) { showToast('Kopyalanamadı.'); }
+        document.body.removeChild(ta);
+      }
+
+      function buildOrderMessage(p, size) {
+        return (
+          'Merhaba Asmin Lingerie 🌸\n' +
+          'Katalogdan şu ürünü sipariş etmek istiyorum:\n' +
+          '• Ürün: ' + p.ad + ' (' + p.kod + ')\n' +
+          '• Seçili Beden: ' + size + '\n' +
+          '• Fiyat: ' + fmtTL(p.display_price) + '\n' +
+          '(%100 gizli kargo / Buca elden teslim bilgi alabilir miyim?)'
+        );
+      }
+
+      function renderCategories() {
+        var seen = {};
+        var cats = ['Tümü'];
+        state.products.forEach(function (p) {
+          if (p.kategori && !seen[p.kategori]) {
+            seen[p.kategori] = true;
+            cats.push(p.kategori);
+          }
+        });
+        clearAndAppend(document.getElementById('catChips'), cats.map(function (c) {
+          return el('button', {
+            type: 'button',
+            className: 'chip' + (state.activeCat === c ? ' active' : ''),
+            text: c,
+            onclick: function () {
+              state.activeCat = c;
+              renderCategories();
+              renderCatalog();
+            }
+          });
+        }));
+      }
+
+      function renderCatalog() {
+        var q = state.search.trim().toLocaleLowerCase('tr-TR');
+        var list = state.products.filter(function (p) {
+          if (state.activeCat !== 'Tümü' && p.kategori !== state.activeCat) return false;
+          if (!q) return true;
+          return (String(p.ad || '') + ' ' + String(p.kod || '') + ' ' + String(p.kategori || '')).toLocaleLowerCase('tr-TR').indexOf(q) >= 0;
+        });
+
+        document.getElementById('countText').textContent = list.length + ' ürün listeleniyor (sadece stoktakiler)';
+        var grid = document.getElementById('catalogGrid');
+
+        if (!list.length) {
+          clearAndAppend(grid, el('div', {
+            className: 'empty-state',
+            style: 'grid-column: 1 / -1;',
+            text: 'Aramanıza uygun stokta ürün bulunamadı.'
+          }));
+          return;
+        }
+
+        var waPhone = cleanWaPhone(state.shop.whatsapp_tel);
+        var igHandle = String(state.shop.instagram_handle || 'asminlingerie').replace(/^@/, '');
+
+        clearAndAppend(grid, list.map(function (p) {
+          var sizesObj = p.available_sizes || {};
+          var sizeKeys = Object.keys(sizesObj);
+          if (!state.selectedSize[p.id] || !sizesObj[state.selectedSize[p.id]]) {
+            state.selectedSize[p.id] = sizeKeys[0] || 'Tek Beden';
+          }
+          var totalLeft = sizeKeys.reduce(function (acc, k) { return acc + (Number(sizesObj[k]) || 0); }, 0);
+          var chosen = state.selectedSize[p.id];
+
+          var mediaContent = p.vitrin_foto_url
+            ? el('img', { src: p.vitrin_foto_url, alt: p.ad, loading: 'lazy' })
+            : el('div', { className: 'media-placeholder' }, [
+                el('img', { src: './assets/asmin_rozet_yuvarlak.png', alt: '' }),
+                el('span', { text: 'Fotoğraf için DM\'den isteyebilirsiniz' })
+              ]);
+
+          var sizePills = sizeKeys.map(function (sz) {
+            var count = Number(sizesObj[sz]) || 0;
+            return el('button', {
+              type: 'button',
+              className: 'size-pill' + (chosen === sz ? ' active' : ''),
+              text: count <= 2 ? (sz + ' (Son ' + count + ')') : sz,
+              onclick: function () {
+                state.selectedSize[p.id] = sz;
+                renderCatalog();
+              }
+            });
+          });
+
+          var msg = buildOrderMessage(p, chosen);
+          var ctaNodes = [];
+          if (waPhone) {
+            ctaNodes.push(el('a', {
+              className: 'btn btn-sm btn-wa btn-block btn-link',
+              href: 'https://wa.me/' + waPhone + '?text=' + encodeURIComponent(msg),
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              text: '💬 WhatsApp\'tan Sipariş'
+            }));
+            ctaNodes.push(el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-soft btn-block',
+              text: 'DM Mesajı Kopyala',
+              onclick: function () { copyText(msg, 'Sipariş mesajı'); }
+            }));
+          } else {
+            ctaNodes.push(el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-primary btn-block',
+              text: '📩 DM Mesajını Kopyala',
+              onclick: function () {
+                copyText(msg, 'Sipariş mesajı');
+                setTimeout(function () {
+                  window.open('https://instagram.com/' + encodeURIComponent(igHandle), '_blank', 'noopener,noreferrer');
+                }, 350);
+              }
+            }));
+          }
+
+          return el('article', { className: 'prod-card' }, [
+            el('div', { className: 'media-box' }, [
+              mediaContent,
+              el('span', { className: 'code-tag', text: p.kod || 'ASMIN' }),
+              totalLeft <= 2 ? el('span', { className: 'low-tag', text: 'Son ' + totalLeft + '!' }) : null
+            ]),
+            el('div', { className: 'card-body' }, [
+              el('div', { className: 'cat-lbl', text: p.kategori || 'Butik' }),
+              el('h3', { className: 'prod-title', text: p.ad }),
+              el('div', { className: 'prod-price', text: fmtTL(p.display_price) }),
+              el('div', { className: 'size-row' }, sizePills),
+              el('div', { className: 'card-cta' }, ctaNodes)
+            ])
+          ]);
+        }));
+      }
+
+      function applyShopInfo() {
+        var igHandle = String(state.shop.instagram_handle || 'asminlingerie').replace(/^@/, '');
+        document.getElementById('igHandleText').textContent = '@' + igHandle;
+        var fLink = document.getElementById('footerIgLink');
+        fLink.href = 'https://instagram.com/' + encodeURIComponent(igHandle);
+        fLink.textContent = '@' + igHandle + ' Instagram Sayfamız';
+        var shipFee = Number(state.shop.sabit_kargo_musteri) || 110;
+        document.getElementById('shipPill').textContent = '🚚 Sabit Kargo ' + fmtTL(shipFee);
+      }
+
+      async function loadCatalog() {
+        try {
+          var results = await Promise.all([
+            sb.rpc('get_public_catalog'),
+            sb.rpc('get_public_shop_info')
+          ]);
+          if (results[0].error) throw results[0].error;
+          state.products = Array.isArray(results[0].data) ? results[0].data : [];
+          if (!results[1].error && results[1].data) {
+            state.shop = Object.assign({}, state.shop, results[1].data);
+          }
+          applyShopInfo();
+          renderCategories();
+          renderCatalog();
+        } catch (err) {
+          document.getElementById('countText').textContent = 'Katalog yüklenemedi.';
+          clearAndAppend(document.getElementById('catalogGrid'), el('div', {
+            className: 'empty-state',
+            style: 'grid-column: 1 / -1;',
+            text: 'Şu an bağlantı kurulamadı. Lütfen sayfayı yenileyin veya Instagram DM\'den bize ulaşın.'
+          }));
+        }
+      }
+
+      document.getElementById('searchBox').addEventListener('input', function (e) {
+        state.search = e.target.value || '';
+        renderCatalog();
+      });
+      document.getElementById('btnSizeGuide').addEventListener('click', function () {
+        document.getElementById('dlgSizeGuide').showModal();
+      });
+      document.getElementById('btnCloseSizeGuide').addEventListener('click', function () {
+        document.getElementById('dlgSizeGuide').close();
+      });
+
+      loadCatalog();
+    })();
+  </script>
+</body>
+</html>

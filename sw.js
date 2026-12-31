@@ -1,7 +1,8 @@
-const CACHE_NAME = 'asmin-shell-v4';
+const CACHE_NAME = 'asmin-shell-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
+  './vitrin.html',
   './manifest.webmanifest',
   './assets/asmin_rozet_yuvarlak.png',
   './assets/asmin_logo_koyu.png',
@@ -27,8 +28,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Never cache Supabase API, auth, or private storage URLs
-  if (url.hostname.includes('supabase.co') || url.pathname.includes('/storage/')) {
+  // Never cache Supabase API, auth, private storage, or dynamic esm.sh modules
+  if (url.hostname.includes('supabase.co') || url.hostname.includes('esm.sh') || url.pathname.includes('/storage/')) {
     return;
   }
 
