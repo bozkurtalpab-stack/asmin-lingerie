@@ -964,6 +964,7 @@
       var state = {
         user: null,
         memberName: '',
+        memberRole: 'viewer',
         urunler: [],
         siparisler: [],
         kasa: [],
@@ -1204,6 +1205,22 @@
         document.getElementById('appShell').classList.remove('hidden');
       }
 
+      function isAdmin() {
+        return state.memberRole === 'admin';
+      }
+
+      function applyRoleVisibility() {
+        var admin = isAdmin();
+        var ids = ['btnNewProduct', 'btnNewOrder', 'btnNewLedger'];
+        ids.forEach(function (id) {
+          var btn = document.getElementById(id);
+          if (btn) btn.classList.toggle('hidden', !admin);
+        });
+        document.getElementById('userGreeting').textContent = admin
+          ? state.memberName
+          : (state.memberName + ' • Gözlemci');
+      }
+
       async function loadAllData() {
         if (!state.user) return;
         var memberRes = await sb.from('team_members').select('display_name, role').eq('user_id', state.user.id).maybeSingle();
@@ -1213,8 +1230,9 @@
           return;
         }
         state.memberName = memberRes.data.display_name;
-        document.getElementById('userGreeting').textContent = state.memberName;
-        document.getElementById('accName').textContent = state.memberName;
+        state.memberRole = memberRes.data.role || 'viewer';
+        applyRoleVisibility();
+        document.getElementById('accName').textContent = isAdmin() ? state.memberName : (state.memberName + ' (Gözlemci)');
         document.getElementById('accEmail').textContent = state.user.email || '';
 
         showApp();
@@ -1317,8 +1335,15 @@
 
           var karCls = (karYeni === null || karYeni < 0) ? 'neg' : (karYeni < 80 ? 'mid' : 'pos');
 
+          var admin = isAdmin();
           var sizeNodes = Object.keys(u.bedenler || {}).map(function (b) {
             var qty = Number(u.bedenler[b]) || 0;
+            if (!admin) {
+              return el('div', { className: 'size-chip' + (qty === 0 ? ' zero' : ''), style: 'padding:5px 8px;gap:4px;' }, [
+                el('span', { className: 'size-name', style: 'padding:0;', text: b }),
+                el('span', { className: 'size-qty', text: String(qty) })
+              ]);
+            }
             return el('div', { className: 'size-chip' + (qty === 0 ? ' zero' : '') }, [
               el('button', { type: 'button', className: 'qty-btn', text: '−', 'aria-label': u.ad + ' ' + b + ' azalt', onclick: function () { changeStock(u.id, b, -1); } }),
               el('span', { className: 'size-name', text: b }),
@@ -1330,7 +1355,7 @@
           var warnNode = null;
           if (u.uyari || (Number(u.satis) <= 0 && Number(u.onerilen_satis) > 0)) {
             var isCrit = u.etiket === 'unutulan' || (u.uyari && (u.uyari.indexOf('KRİTİK') >= 0 || u.uyari.indexOf('ACİL') >= 0));
-            var canApply = Number(u.onerilen_satis) > 0 && Number(u.onerilen_satis) !== Number(u.satis);
+            var canApply = admin && Number(u.onerilen_satis) > 0 && Number(u.onerilen_satis) !== Number(u.satis);
             warnNode = el('div', { className: 'warn-box' + (isCrit ? ' critical' : '') }, [
               el('span', { text: u.uyari || 'Satış fiyatı girilmemiş.' }),
               canApply ? el('button', {
@@ -1367,13 +1392,14 @@
                   copyText(msg, 'DM cevabı');
                 }
               }),
-              el('button', { type: 'button', className: 'btn btn-sm', text: 'Düzenle', onclick: function () { openProductModal(u); } })
+              admin ? el('button', { type: 'button', className: 'btn btn-sm', text: 'Düzenle', onclick: function () { openProductModal(u); } }) : null
             ])
           ]);
         }));
       }
 
       async function changeStock(id, beden, delta) {
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var u = state.urunler.find(function (x) { return x.id === id; });
         if (!u) return;
         var prev = Number(u.bedenler[beden]) || 0;
@@ -1392,6 +1418,7 @@
       }
 
       async function applySuggestedPrice(u) {
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var prevSatis = u.satis;
         var prevEtiket = u.etiket;
         u.satis = Number(u.onerilen_satis);
@@ -1423,7 +1450,7 @@
         var wrap = document.getElementById('orderList');
         var list = state.siparisler.filter(function (s) { return state.siparisFiltre === 'Tümü' || s.durum === state.siparisFiltre; });
         if (!list.length) {
-          clearAndAppend(wrap, el('div', { className: 'empty-state', text: 'Henüz kayıtlı sipariş yok. "+ Yeni Sipariş" ile ekleyebilirsiniz.' }));
+          clearAndAppend(wrap, el('div', { className: 'empty-state', text: isAdmin() ? 'Henüz kayıtlı sipariş yok. "+ Yeni Sipariş" ile ekleyebilirsiniz.' : 'Henüz kayıtlı sipariş yok.' }));
           return;
         }
         clearAndAppend(wrap, list.map(function (s) {
@@ -1445,7 +1472,7 @@
               el('div', {}, [el('div', { className: 'price-cell-lbl', text: 'Net Kâr' }), el('div', { className: 'price-cell-val ' + (Number(s.net_kar) >= 0 ? 'pos' : 'neg'), text: fmtTL(s.net_kar) })])
             ]),
             el('div', { className: 'card-actions' }, [
-              el('select', {
+              isAdmin() ? el('select', {
                 'aria-label': 'Sipariş durumu',
                 style: 'min-height:36px;padding:4px 8px;font-size:14px;flex:1;',
                 onchange: function (e) { updateOrderStatus(s.id, e.target.value); }
@@ -1453,7 +1480,7 @@
                 var o = el('option', { value: st, text: st });
                 if (st === s.durum) o.selected = true;
                 return o;
-              })),
+              })) : el('span', { className: 'badge ' + badgeCls, style: 'min-height:36px;padding:0 12px;', text: 'Durum: ' + s.durum }),
               el('button', {
                 type: 'button', className: 'btn btn-sm btn-soft', text: 'Kargo Mesajı',
                 onclick: function () {
@@ -1467,6 +1494,7 @@
       }
 
       async function updateOrderStatus(id, durum) {
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var s = state.siparisler.find(function (x) { return x.id === id; });
         if (!s) return;
         s.durum = durum;
@@ -1623,21 +1651,30 @@
 
         var body = document.getElementById('guideBody');
         if (state.rehberAlt === 'ozet') {
+          var adminGuide = isAdmin();
           var checks = CHECKLIST_ITEMS.map(function (txt, i) {
             var key = 'c' + i;
             var chk = el('input', { type: 'checkbox' });
             chk.checked = !!state.checklist[key];
-            var lbl = el('label', { className: 'check-item' + (chk.checked ? ' done' : '') }, [chk, el('span', { text: (i + 1) + '. ' + txt })]);
-            chk.addEventListener('change', async function () {
-              state.checklist[key] = chk.checked;
-              lbl.classList.toggle('done', chk.checked);
-              var r = await sb.from('app_settings').upsert({ key: 'checklist', value: state.checklist, updated_at: new Date().toISOString() });
-              if (r.error) showToast('Kaydedilemedi: ' + r.error.message);
-            });
+            chk.disabled = !adminGuide;
+            var lbl = el('label', { className: 'check-item' + (chk.checked ? ' done' : ''), style: adminGuide ? '' : 'cursor:default;opacity:0.85;' }, [chk, el('span', { text: (i + 1) + '. ' + txt })]);
+            if (adminGuide) {
+              chk.addEventListener('change', async function () {
+                state.checklist[key] = chk.checked;
+                lbl.classList.toggle('done', chk.checked);
+                var r = await sb.from('app_settings').upsert({ key: 'checklist', value: state.checklist, updated_at: new Date().toISOString() });
+                if (r.error) showToast('Kaydedilemedi: ' + r.error.message);
+              });
+            }
             return lbl;
           });
           clearAndAppend(body, [
-            el('div', { className: 'callout ok', text: 'Tüm kontrol listesi 2 telefonda ortak senkronlanır — biriniz işaretlediğinde diğerinin telefonunda da tamamlandı görünür!' }),
+            el('div', {
+              className: adminGuide ? 'callout ok' : 'callout info',
+              text: adminGuide
+                ? 'Tüm kontrol listesi 2 telefonda ortak senkronlanır — işaretlediğiniz maddeler gözlemci hesabında da tamamlandı görünür!'
+                : 'Gözlemci modu: Listeyi canlı takip edebilirsiniz (değişiklik yetkisi yalnızca yöneticidedir).'
+            }),
             el('div', { className: 'card' }, [el('h2', { text: '30 Günlük Ortak Aksiyon Takvimi' })].concat(checks))
           ]);
         } else if (state.rehberAlt === 'kargo') {
@@ -1800,6 +1837,7 @@
 
       /* ---------- MODALS ---------- */
       function openProductModal(u) {
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         state.pendingPhotoFile = null;
         document.getElementById('pFoto').value = '';
         document.getElementById('pFotoStatus').textContent = (u && u.foto_path) ? 'Mevcut fotoğraf kayıtlı.' : '';
@@ -1849,6 +1887,7 @@
       }
 
       function openOrderModal() {
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var sel = document.getElementById('oUrun');
         clearAndAppend(sel, state.urunler.map(function (u) {
           return el('option', { value: u.id, text: u.ad + ' (' + (Number(u.satis) > 0 ? fmtTL(u.satis) : 'Ön. ' + fmtTL(u.onerilen_satis)) + ')' });
@@ -1923,6 +1962,8 @@
         clearUrlCache();
         await sb.auth.signOut();
         state.user = null;
+        state.memberName = '';
+        state.memberRole = 'viewer';
         state.urunler = [];
         state.siparisler = [];
         state.kasa = [];
@@ -1948,7 +1989,10 @@
       document.getElementById('searchInput').addEventListener('input', function (e) { state.arama = e.target.value; renderProducts(); });
       document.getElementById('btnNewProduct').addEventListener('click', function () { openProductModal(null); });
       document.getElementById('btnNewOrder').addEventListener('click', openOrderModal);
-      document.getElementById('btnNewLedger').addEventListener('click', function () { document.getElementById('dlgLedger').showModal(); });
+      document.getElementById('btnNewLedger').addEventListener('click', function () {
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
+        document.getElementById('dlgLedger').showModal();
+      });
 
       document.getElementById('pFoto').addEventListener('change', function (e) {
         var f = e.target.files && e.target.files[0];
@@ -1958,6 +2002,7 @@
 
       document.getElementById('formProduct').addEventListener('submit', async function (e) {
         e.preventDefault();
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var btn = document.getElementById('btnSaveProduct');
         btn.disabled = true; btn.textContent = 'Kaydediliyor...';
         try {
@@ -2016,6 +2061,7 @@
 
       document.getElementById('formOrder').addEventListener('submit', async function (e) {
         e.preventDefault();
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var btn = document.getElementById('btnSaveOrder');
         btn.disabled = true; btn.textContent = 'Kaydediliyor...';
         try {
@@ -2073,6 +2119,7 @@
 
       document.getElementById('formLedger').addEventListener('submit', async function (e) {
         e.preventDefault();
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var btn = document.getElementById('btnSaveLedger');
         btn.disabled = true;
         var res = await sb.from('ledger_entries').insert({
