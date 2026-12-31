@@ -1058,6 +1058,8 @@
         studioNote: '',
         studioRawDataUrl: '',
         studioRawMime: 'image/jpeg',
+        studioRawName: '',
+        studioRawKb: 0,
         studioFormat: '4:5',
         studioFilter: 'gunisigi',
         studioLogo: 'koyu',
@@ -1082,6 +1084,8 @@
         // Receipt scanner
         receiptImgDataUrl: '',
         receiptImgMime: 'image/jpeg',
+        receiptImgName: '',
+        receiptImgKb: 0,
         receiptNote: '',
         receiptBusy: false,
         receiptSaving: false,
@@ -1094,6 +1098,8 @@
         dmMsgInput: '',
         dmImgDataUrl: '',
         dmImgMime: 'image/jpeg',
+        dmImgName: '',
+        dmImgKb: 0,
         dmTone: 'samimi',
         dmBusy: false,
         dmResult: null,
@@ -1139,6 +1145,48 @@
           fr.onerror = reject;
           fr.readAsDataURL(outBlob);
         });
+      }
+
+      function buildImagePicker(opts) {
+        var hiddenInput = el('input', {
+          type: 'file',
+          accept: 'image/*',
+          style: 'display:none;',
+          onchange: function (e) {
+            var f = e.target.files && e.target.files[0];
+            if (f && typeof opts.onFile === 'function') opts.onFile(f);
+            e.target.value = '';
+          }
+        });
+        if (!opts.dataUrl) {
+          return el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, [
+            hiddenInput,
+            el('button', {
+              type: 'button',
+              className: 'btn btn-soft btn-block',
+              text: opts.buttonText || '📷 Fotoğraf Seç (Kamera / Galeri)',
+              onclick: function () { hiddenInput.click(); }
+            })
+          ]);
+        }
+        var labelName = String(opts.fileName || 'gorsel.jpg');
+        if (labelName.length > 26) labelName = labelName.slice(0, 23) + '...';
+        return el('div', { style: 'display:flex;align-items:center;gap:10px;padding:8px 10px;border:1.5px solid #B7DEC9;background:#E7F5EE;border-radius:12px;' }, [
+          hiddenInput,
+          el('img', {
+            src: opts.dataUrl,
+            alt: 'Seçilen fotoğraf',
+            style: 'width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid #C8E3D4;flex:0 0 56px;background:#FAF6F2;'
+          }),
+          el('div', { style: 'flex:1;min-width:0;' }, [
+            el('div', { style: 'font-size:12.5px;font-weight:700;color:var(--ok);', text: '✓ Fotoğraf hazır' }),
+            el('div', { style: 'font-size:11.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', text: labelName + (opts.fileKb ? (' (' + opts.fileKb + ' KB)') : '') })
+          ]),
+          el('div', { style: 'display:flex;flex-direction:column;gap:4px;flex:0 0 auto;' }, [
+            el('button', { type: 'button', className: 'btn btn-sm', style: 'min-height:30px;padding:4px 9px;font-size:11.5px;', text: 'Değiştir', onclick: function () { hiddenInput.click(); } }),
+            typeof opts.onClear === 'function' ? el('button', { type: 'button', className: 'btn btn-sm btn-danger-outline', style: 'min-height:28px;padding:3px 9px;font-size:11px;', text: 'Kaldır', onclick: opts.onClear }) : null
+          ])
+        ]);
       }
 
       function inferStudioCat(kat) {
@@ -2385,21 +2433,31 @@
             ]),
             el('div', { className: 'field' }, [
               el('label', { text: 'Veya DM Ekran Görüntüsü Yükle (İsteğe Bağlı)' }),
-              el('input', {
-                type: 'file', accept: 'image/*',
-                onchange: async function (e) {
-                  var f = e.target.files && e.target.files[0];
-                  if (!f) { state.dmImgDataUrl = ''; return; }
+              buildImagePicker({
+                buttonText: '📷 Ekran Görüntüsü Seç',
+                dataUrl: state.dmImgDataUrl,
+                fileName: state.dmImgName,
+                fileKb: state.dmImgKb,
+                onFile: async function (f) {
                   try {
                     var blob = await compressToBlob(f, 1024);
                     state.dmImgDataUrl = await new Promise(function (res, rej) {
                       var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(blob);
                     });
                     state.dmImgMime = 'image/jpeg';
-                    state.dmStatus = 'Ekran görüntüsü hazır (' + Math.round(blob.size / 1024) + ' KB).';
+                    state.dmImgName = f.name || 'dm.jpg';
+                    state.dmImgKb = Math.round(blob.size / 1024);
+                    state.dmStatus = 'Ekran görüntüsü hazır (' + state.dmImgKb + ' KB).';
                     state.dmStatusType = 'ok';
                     renderStudio();
                   } catch (err) { showToast('Görsel okunamadı.'); }
+                },
+                onClear: function () {
+                  state.dmImgDataUrl = '';
+                  state.dmImgName = '';
+                  state.dmImgKb = 0;
+                  state.dmStatus = '';
+                  renderStudio();
                 }
               })
             ]),
@@ -2486,12 +2544,12 @@
             style: 'width:100%;max-width:340px;height:auto;display:block;margin:8px auto 10px;border-radius:14px;border:1px solid var(--border);background:#F6EFE9;box-shadow:var(--shadow);'
           });
 
-          var fileInput = el('input', {
-            type: 'file',
-            accept: 'image/*',
-            onchange: async function (e) {
-              var f = e.target.files && e.target.files[0];
-              if (!f) return;
+          var fileInput = buildImagePicker({
+            buttonText: '📷 Fotoğraf Seç (Kamera / Galeri)',
+            dataUrl: state.studioRawDataUrl,
+            fileName: state.studioRawName,
+            fileKb: state.studioRawKb,
+            onFile: async function (f) {
               try {
                 var blob = await compressToBlob(f, 1024);
                 var dataUrl = await new Promise(function (resolve, reject) {
@@ -2502,17 +2560,31 @@
                 });
                 state.studioRawDataUrl = dataUrl;
                 state.studioRawMime = 'image/jpeg';
+                state.studioRawName = f.name || 'urun.jpg';
+                state.studioRawKb = Math.round(blob.size / 1024);
                 state.studioBgRemoved = false;
                 state.studioCutoutDataUrl = '';
                 state.studioGrade = null;
                 state.studioScene = 'none';
                 state.studioRenderMode = 'cover';
-                state.studioImgMsg = 'Fotoğraf yüklendi (' + Math.round(blob.size / 1024) + ' KB). "✨ Gemini ile Stüdyo Görseli Üret" ile tek tıkla lüks sahneye yerleştirebilirsiniz.';
+                state.studioImgMsg = 'Fotoğraf yüklendi (' + state.studioRawKb + ' KB). "✨ Gemini ile Stüdyo Görseli Üret" ile tek tıkla lüks sahneye yerleştirebilirsiniz.';
                 state.studioImgMsgType = 'ok';
                 renderStudio();
               } catch (err) {
                 showToast('Fotoğraf okunamadı.');
               }
+            },
+            onClear: function () {
+              state.studioRawDataUrl = '';
+              state.studioRawName = '';
+              state.studioRawKb = 0;
+              state.studioBgRemoved = false;
+              state.studioCutoutDataUrl = '';
+              state.studioGrade = null;
+              state.studioScene = 'none';
+              state.studioRenderMode = 'cover';
+              state.studioImgMsg = '';
+              renderStudio();
             }
           });
 
@@ -2595,7 +2667,8 @@
                   value: state.studioNote,
                   placeholder: 'Örn: sıcak krem zemin, yanında beyaz gül olsun',
                   oninput: function (e) { state.studioNote = e.target.value; }
-                })
+                }),
+                el('div', { style: 'font-size:11px;color:var(--muted);margin-top:4px;', text: 'Not: 0 TL modda 4 dahili lüks butik sahnesi + AI ışık uyarlaması kullanılır; özel dış mekan (sahil vb.) üretimi için Gemini Pay-as-you-go gerekir.' })
               ]),
               el('button', {
                 type: 'button',
@@ -3219,21 +3292,31 @@
           el('p', { style: 'font-size:12.5px;color:var(--muted);margin-top:0;', text: 'Toptancı fişinin fotoğrafını çekin veya seçin. Gemini ürünleri, adet ve birim maliyeti otomatik okur (kişi adı/telefon alınmaz).' }),
           el('div', { className: 'field' }, [
             el('label', { text: 'Fiş / Fatura Fotoğrafı' }),
-            el('input', {
-              type: 'file', accept: 'image/*',
-              onchange: async function (e) {
-                var f = e.target.files && e.target.files[0];
-                if (!f) return;
+            buildImagePicker({
+              buttonText: '📸 Fiş Fotoğrafı Seç (Kamera / Galeri)',
+              dataUrl: state.receiptImgDataUrl,
+              fileName: state.receiptImgName,
+              fileKb: state.receiptImgKb,
+              onFile: async function (f) {
                 try {
                   var blob = await compressToBlob(f, 1280);
                   state.receiptImgDataUrl = await new Promise(function (res, rej) {
                     var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(blob);
                   });
                   state.receiptImgMime = 'image/jpeg';
-                  state.receiptMsg = 'Fiş hazır (' + Math.round(blob.size / 1024) + ' KB). "Fişi AI ile Oku" butonuna basın.';
+                  state.receiptImgName = f.name || 'fis.jpg';
+                  state.receiptImgKb = Math.round(blob.size / 1024);
+                  state.receiptMsg = 'Fiş hazır (' + state.receiptImgKb + ' KB). "Fişi AI ile Oku" butonuna basın.';
                   state.receiptMsgType = 'ok';
                   renderReceiptModal();
                 } catch (err) { showToast('Fiş fotoğrafı okunamadı.'); }
+              },
+              onClear: function () {
+                state.receiptImgDataUrl = '';
+                state.receiptImgName = '';
+                state.receiptImgKb = 0;
+                state.receiptMsg = '';
+                renderReceiptModal();
               }
             })
           ]),
