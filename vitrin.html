@@ -3,29 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#FAF6F2" />
-  <meta name="description" content="Asmin Lingerie canlı ürün kataloğu. %100 gizli paketleme ve Türkiye geneli indirimli sabit kargo." />
+  <meta name="theme-color" content="#FDF7F6" />
+  <meta name="description" content="Asmin Lingerie — Kendini özel hisset... Canlı ürün kataloğu. %100 gizli paketleme ve Türkiye geneli indirimli sabit kargo." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Asmin Lingerie | Canlı Katalog" />
+  <meta property="og:description" content="Kendini özel hisset... %100 gizli paketleme, özel hediye paketi ve Türkiye geneli indirimli sabit kargo." />
+  <meta property="og:image" content="https://bozkurtalpab-stack.github.io/asmin-lingerie/assets/asmin_og_card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Asmin Lingerie | Canlı Katalog" />
+  <meta name="twitter:description" content="Kendini özel hisset... %100 gizli paketleme ve canlı ürün kataloğu." />
+  <meta name="twitter:image" content="https://bozkurtalpab-stack.github.io/asmin-lingerie/assets/asmin_og_card.jpg" />
   <link rel="icon" type="image/png" href="./assets/asmin_rozet_yuvarlak.png" />
   <link rel="apple-touch-icon" href="./assets/asmin_rozet_yuvarlak.png" />
   <title>Asmin Lingerie | Canlı Katalog</title>
   <style>
     :root {
-      --bg: #FAF6F2;
+      --bg: #FDF7F6;
       --surface: #FFFFFF;
-      --surface-soft: #F4ECE5;
-      --primary: #6B1D3A;
-      --primary-dark: #4F142A;
-      --primary-soft: #F6E9EE;
-      --accent: #C88A7B;
-      --ink: #23191D;
-      --muted: #6C5B61;
-      --border: #E8DDD6;
+      --surface-soft: #FBECEF;
+      --primary: #8C4A3E;
+      --primary-dark: #6B342A;
+      --primary-soft: #FCECEF;
+      --accent: #C98A7A;
+      --ink: #241715;
+      --muted: #735B57;
+      --border: #EEDAD7;
       --ok: #1E6B4B;
       --ok-bg: #E7F5EE;
       --warn: #9A5B13;
       --warn-bg: #FEF3E2;
       --radius: 18px;
-      --shadow: 0 4px 18px rgba(35, 25, 29, 0.06);
+      --shadow: 0 4px 18px rgba(36, 23, 21, 0.06);
     }
 
     * { box-sizing: border-box; }
@@ -57,7 +67,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(250, 246, 242, 0.94);
+      background: rgba(253, 247, 246, 0.94);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
@@ -74,15 +84,40 @@
     .brand-link {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       text-decoration: none;
       color: var(--primary);
       min-width: 0;
     }
-    .brand-logo {
-      height: 36px;
-      width: auto;
-      display: block;
+    .brand-seal {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      border-radius: 999px;
+      box-shadow: 0 2px 10px rgba(140, 74, 62, 0.22);
+      flex: 0 0 auto;
+    }
+    .brand-wordmark {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+      min-width: 0;
+    }
+    .brand-name {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .brand-slogan {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 11.5px;
+      color: var(--primary);
+      margin-top: 2px;
+      white-space: nowrap;
     }
     .btn {
       display: inline-flex;
@@ -114,7 +149,7 @@
     }
     .btn-soft {
       background: var(--primary-soft);
-      border-color: #E7CDD7;
+      border-color: #EBCAC4;
       color: var(--primary);
     }
     .btn-sm { min-height: 36px; padding: 6px 11px; font-size: 12.5px; }
@@ -127,11 +162,11 @@
     }
 
     .hero {
-      background: linear-gradient(135deg, #6B1D3A 0%, #8C2D4F 58%, #B06A72 100%);
+      background: linear-gradient(135deg, #8C4A3E 0%, #8C2D4F 58%, #B06A72 100%);
       color: #FFFFFF;
       border-radius: 22px;
       padding: 18px 16px;
-      box-shadow: 0 10px 28px rgba(107, 29, 58, 0.18);
+      box-shadow: 0 10px 28px rgba(140, 74, 62, 0.18);
       margin-bottom: 14px;
     }
     .hero h1 {
@@ -183,7 +218,7 @@
     }
     .search-input:focus {
       border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(107, 29, 58, 0.12);
+      box-shadow: 0 0 0 3px rgba(140, 74, 62, 0.12);
     }
 
     .chip-strip {
@@ -267,7 +302,7 @@
       width: 30px;
       height: 30px;
       border-radius: 999px;
-      border: 1px solid rgba(107, 29, 58, 0.18);
+      border: 1px solid rgba(140, 74, 62, 0.18);
       background: rgba(255, 255, 255, 0.88);
       color: var(--primary);
       font-size: 18px;
@@ -290,7 +325,7 @@
       gap: 4px;
       padding: 3px 6px;
       border-radius: 999px;
-      background: rgba(35, 25, 29, 0.45);
+      background: rgba(36, 23, 21, 0.45);
     }
     .gal-dot {
       width: 6px;
@@ -331,7 +366,7 @@
       font-weight: 700;
       padding: 3px 8px;
       border-radius: 999px;
-      border: 1px solid rgba(107, 29, 58, 0.14);
+      border: 1px solid rgba(140, 74, 62, 0.14);
     }
     .low-tag {
       position: absolute;
@@ -433,11 +468,11 @@
       padding: 0;
       background: var(--surface);
       color: var(--ink);
-      box-shadow: 0 24px 60px rgba(35, 25, 29, 0.24);
+      box-shadow: 0 24px 60px rgba(36, 23, 21, 0.24);
       overflow: hidden;
     }
     dialog.sheet::backdrop {
-      background: rgba(35, 25, 29, 0.45);
+      background: rgba(36, 23, 21, 0.45);
       backdrop-filter: blur(3px);
     }
     .sheet-head {
@@ -488,7 +523,7 @@
       transform: translateX(-50%) translateY(20px);
       opacity: 0;
       pointer-events: none;
-      background: #23191D;
+      background: #241715;
       color: #FFFFFF;
       padding: 10px 16px;
       border-radius: 999px;
@@ -506,9 +541,12 @@
 <body>
   <header class="topbar">
     <div class="topbar-in">
-      <a class="brand-link" href="./vitrin.html" aria-label="Asmin Lingerie Katalog" style="display:flex;align-items:center;gap:8px;">
-        <img src="./assets/asmin_marka_rozet.png" alt="" style="width:42px;height:42px;object-fit:contain;border-radius:999px;" />
-        <img class="brand-logo" src="./assets/asmin_logo_koyu.png" alt="Asmin Lingerie" />
+      <a class="brand-link" href="./vitrin.html" aria-label="Asmin Lingerie Katalog">
+        <img class="brand-seal" src="./assets/asmin_marka_rozet.png" alt="Asmin Lingerie" />
+        <span class="brand-wordmark">
+          <span class="brand-name">ASMIN LINGERIE</span>
+          <span class="brand-slogan">Kendini özel hisset...</span>
+        </span>
       </a>
       <div style="display:flex;gap:8px;align-items:center;">
         <button id="btnSizeGuide" class="btn btn-sm btn-soft" type="button">📏 Beden Rehberi</button>
@@ -518,8 +556,8 @@
 
   <main class="container">
     <section class="hero" aria-label="Mağaza Güvenceleri">
-      <h1>Zarafet &amp; Konfor, Kapınızda</h1>
-      <p id="heroNote">%100 gizli paketleme ile dışarıdan içeriği belli olmadan gönderilir. Bedeninizi seçip tek tıkla sipariş mesajı oluşturabilirsiniz.</p>
+      <h1>Kendini Özel Hisset...</h1>
+      <p id="heroNote">Zarafet ve konfor, %100 gizli paketleme ile dışarıdan içeriği belli olmadan kapınızda. Bedeninizi seçip tek tıkla sipariş mesajı oluşturabilirsiniz.</p>
       <div class="trust-strip">
         <span class="trust-pill">🔒 %100 Gizli Paket</span>
         <span class="trust-pill">🎁 Özel Hediye Paketi</span>
@@ -540,7 +578,7 @@
     <div id="catalogGrid" class="grid"></div>
 
     <footer class="footer">
-      <div id="footerLine">Asmin Lingerie • %100 Gizli Paketleme</div>
+      <div id="footerLine">Asmin Lingerie • Kendini özel hisset... • %100 Gizli Paketleme</div>
       <div>
         <a id="footerIgLink" href="https://instagram.com/asminlingerie" target="_blank" rel="noopener noreferrer">Instagram'da Takip Et</a>
       </div>

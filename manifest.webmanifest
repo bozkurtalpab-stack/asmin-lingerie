@@ -1,18 +1,30 @@
 {
   "name": "Asmin Lingerie Panel",
   "short_name": "Asmin",
-  "description": "Asmin Lingerie stok, sipariş, ortak kasa ve AI satış yönetim paneli",
+  "description": "Asmin Lingerie — Kendini özel hisset... Stok, sipariş, ortak kasa ve AI satış yönetim paneli",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FAF6F2",
-  "theme_color": "#6B1D3A",
+  "background_color": "#FDF7F6",
+  "theme_color": "#8C4A3E",
   "icons": [
     {
-      "src": "./assets/asmin_rozet_yuvarlak.png",
-      "sizes": "1080x1080",
+      "src": "./assets/asmin_icon_192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/asmin_rozet_yuvarlak.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/asmin_marka_rozet.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

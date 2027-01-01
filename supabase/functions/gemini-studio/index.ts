@@ -715,6 +715,99 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  /* 4b. PARSE ORDER DM (admin only) — extract structured order draft from pasted DM / WhatsApp text */
+  if (action === "parse_order_dm") {
+    const rawText = String(body.text || "").trim();
+    if (!rawText) {
+      return jsonResp(400, { error: "Lütfen müşteriden gelen DM veya WhatsApp mesajını yapıştırın." }, origin);
+    }
+    if (rawText.length > 4000) {
+      return jsonResp(413, { error: "Mesaj metni çok uzun (maks 4000 karakter)." }, origin);
+    }
+
+    const rawCatalog = Array.isArray(body.catalog) ? body.catalog : [];
+    const safeCatalog = rawCatalog.slice(0, 200).map((item) => {
+      const obj = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+      const rawSizes = obj.bedenler && typeof obj.bedenler === "object" ? obj.bedenler as Record<string, unknown> : {};
+      const cleanSizes: Record<string, number> = {};
+      for (const [k, v] of Object.entries(rawSizes).slice(0, 20)) {
+        cleanSizes[String(k).slice(0, 24)] = Math.max(0, Math.round(Number(v) || 0));
+      }
+      return {
+        id: String(obj.id || "").slice(0, 80),
+        kod: String(obj.kod || "").slice(0, 40),
+        ad: sanitizeBrandText(obj.ad || "").slice(0, 100),
+        satis: Math.max(0, Number(obj.satis) || 0),
+        bedenler: cleanSizes,
+      };
+    });
+
+    const prompt = [
+      "Sen Asmin Lingerie sipariş kayıt asistanısın. Aşağıda müşteriden gelen dağınık Instagram DM veya WhatsApp mesajı ve mağazanın stok kataloğu var.",
+      "Görevin mesajdaki sipariş bilgilerini hatasız JSON olarak çıkarmaktır.",
+      "KESİN KURALLAR:",
+      "- urun_id alanını SADECE katalogdaki gerçek 'id' değerlerinden biriyle doldur. Emin değilsen '' bırak ve urun_tahmin alanına mesajdaki ürün tarifini yaz.",
+      "- beden alanını eşleşen ürünün bedenler anahtarlarından biriyle normalize et (ör. 'tek beden' -> 'Standart', 'medium' -> 'M', '2xl' -> 'XXL'). Emin değilsen ''.",
+      "- telefon alanını varsa Türkiye formatına normalize et: '05XX XXX XX XX'. Yoksa ''.",
+      "- adet en az 1 tam sayı olsun.",
+      "- Mesajda açıkça yazmayan adres veya fiyatı ASLA uydurma. Fiyat yazmıyorsa eşleşen ürünün satis * adet değerini hesaplayabilirsin; ürün de eşleşmediyse 0 yaz.",
+      "- guven alanı: 'yuksek' (ürün + beden + isim net), 'orta' (bazı alanlar eksik veya tahmini), 'dusuk' (ürün eşleşmedi veya çok belirsiz).",
+      "- Üçüncü taraf marka adı (Victoria vb.) yazma.",
+      `Müşteri mesajı:\n${rawText}`,
+      `Katalog (JSON - maliyet bilgisi içermez): ${JSON.stringify(safeCatalog).slice(0, 12000)}`,
+      'Sadece şu JSON şemasıyla yanıt ver: {"musteri_ad":"","telefon":"","sehir_adres":"","urun_id":"","urun_tahmin":"","beden":"","adet":1,"satis_tutari":0,"kargo_notu":"","guven":"orta"}',
+    ].join("\n");
+
+    const r = await callGeminiJson(apiKey, [{ text: prompt }]);
+    if (!r.ok) {
+      return jsonResp(
+        r.status === 429 ? 402 : 502,
+        { code: r.status === 429 ? "QUOTA_EXCEEDED" : "UPSTREAM_ERROR", error: `Sipariş mesajı çözümlenemedi: ${r.error}` },
+        origin
+      );
+    }
+
+    const p = r.data;
+    const validIds = new Set(safeCatalog.map((c) => c.id).filter(Boolean));
+    const matchedId = validIds.has(String(p.urun_id || "")) ? String(p.urun_id) : "";
+    const matchedProd = matchedId ? safeCatalog.find((c) => c.id === matchedId) : undefined;
+    const adet = Math.max(1, Math.min(99, Math.round(Number(p.adet) || 1)));
+    let satisTutari = Math.max(0, Math.round((Number(p.satis_tutari) || 0) * 100) / 100);
+    if (satisTutari <= 0 && matchedProd && matchedProd.satis > 0) {
+      satisTutari = Math.round(matchedProd.satis * adet * 100) / 100;
+    }
+
+    let rawTelDigits = String(p.telefon || "").replace(/\D+/g, "");
+    if (rawTelDigits.length === 12 && rawTelDigits.startsWith("905")) rawTelDigits = "0" + rawTelDigits.slice(2);
+    else if (rawTelDigits.length === 10 && rawTelDigits.startsWith("5")) rawTelDigits = "0" + rawTelDigits;
+    const formattedTel = (rawTelDigits.length === 11 && rawTelDigits.startsWith("05"))
+      ? `${rawTelDigits.slice(0, 4)} ${rawTelDigits.slice(4, 7)} ${rawTelDigits.slice(7, 9)} ${rawTelDigits.slice(9, 11)}`
+      : String(p.telefon || "").slice(0, 32);
+
+    const rawBeden = String(p.beden || "").trim();
+    const normBeden = rawBeden.toLocaleLowerCase("tr-TR") === "tek beden" ? "Standart" : rawBeden.slice(0, 24);
+    const guvenRaw = String(p.guven || "orta").toLowerCase();
+    const guven = (guvenRaw === "yuksek" || guvenRaw === "dusuk") ? guvenRaw : "orta";
+
+    return jsonResp(
+      200,
+      {
+        musteri_ad: String(p.musteri_ad || "").trim().slice(0, 120),
+        telefon: formattedTel,
+        sehir_adres: String(p.sehir_adres || "").trim().slice(0, 400),
+        urun_id: matchedId,
+        urun_tahmin: sanitizeBrandText(p.urun_tahmin || "").slice(0, 120),
+        beden: normBeden,
+        adet,
+        satis_tutari: satisTutari,
+        kargo_notu: sanitizeBrandText(p.kargo_notu || "").slice(0, 200),
+        guven,
+        modelUsed: r.modelUsed,
+      },
+      origin
+    );
+  }
+
   /* 5. WEEKLY BRIEF */
   if (action === "weekly_brief") {
     const metricsRaw = body.metrics;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'asmin-shell-v11';
+const CACHE_NAME = 'asmin-shell-v12';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -6,8 +6,8 @@ const SHELL_ASSETS = [
   './manifest.webmanifest',
   './assets/asmin_marka_rozet.png',
   './assets/asmin_rozet_yuvarlak.png',
-  './assets/asmin_logo_koyu.png',
-  './assets/asmin_logo_acik.png',
+  './assets/asmin_icon_192.png',
+  './assets/asmin_og_card.jpg',
   './assets/scenes/scene_manken.jpg',
   './assets/scenes/scene_flatlay.jpg',
   './assets/scenes/scene_kutu.jpg',
