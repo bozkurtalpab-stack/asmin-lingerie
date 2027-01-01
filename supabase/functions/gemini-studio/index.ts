@@ -1,14 +1,55 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const ALLOWED_ORIGINS = [
-  "https://bozkurtalpab-stack.github.io",
-  "http://127.0.0.1",
-  "http://localhost",
-];
+const ALLOWED_LOCAL_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ZAPIER_WEBHOOK_PATH_RE = /^\/hooks\/catch\/\d+\/[A-Za-z0-9_-]+\/?$/;
+
+function normalizeMimeType(raw: unknown): string {
+  const m = String(raw || "").trim().toLowerCase();
+  return ALLOWED_MIME_TYPES.has(m) ? m : "image/jpeg";
+}
+
+function isAllowedZapierWebhook(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    return (
+      u.protocol === "https:" &&
+      u.hostname === "hooks.zapier.com" &&
+      u.port === "" &&
+      u.username === "" &&
+      u.password === "" &&
+      ZAPIER_WEBHOOK_PATH_RE.test(u.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function csvSafeCell(input: unknown, maxLen: number): string {
+  let s = String(input ?? "").replace(/\r?\n/g, " ").trim().slice(0, maxLen);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return s;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const allowed =
-    origin && ALLOWED_ORIGINS.some((o) => origin === o || origin.startsWith(o + ":"))
+    origin &&
+    (origin === "https://bozkurtalpab-stack.github.io" ||
+      ALLOWED_LOCAL_ORIGIN_RE.test(origin))
       ? origin
       : "https://bozkurtalpab-stack.github.io";
   return {
@@ -33,19 +74,28 @@ function sanitizeBrandText(input: unknown): string {
   let s = String(input ?? "");
   s = s.replace(/victoria(?:'|’)?s?\s*secret/gi, "Asmin Butik");
   s = s.replace(/\bvictoria\b/gi, "Asmin Butik");
-  s = s.replace(/eldenleslim/gi, "eldenteslim");
-  s = s.replace(/izmiricieldenleslim/gi, "izmireldenteslim");
-  s = s.replace(/\s{2,}/g, " ").trim();
+  s = s.replace(/izmir\s*i[cç]i\s*elden\s*[tl]eslim/gi, "");
+  s = s.replace(/izmiricielden[tl]eslim/gi, "");
+  s = s.replace(/elden\s*[tl]eslim/gi, "");
+  s = s.replace(/elden[tl]eslim/gi, "");
+  s = s.replace(/\s{2,}/g, " ").replace(/\s+([.,;!?])/g, "$1").trim();
   return s;
 }
 
+function scrubPiiText(input: unknown): string {
+  let s = sanitizeBrandText(input);
+  s = s.replace(/(?:\+?90|0090|0)?\s*5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/g, "[TEL]");
+  s = s.replace(/\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b/gi, "[IBAN]");
+  return s.trim();
+}
+
 function sanitizeHashtags(input: unknown): string {
-  let raw = sanitizeBrandText(input);
-  raw = raw.replace(/#victoria[a-z0-9_]*/gi, "");
-  raw = raw.replace(/#izmiricieldenleslim/gi, "");
-  raw = raw.replace(/#izmireldenteslim/gi, "");
-  raw = raw.replace(/#eldenleslim/gi, "");
-  raw = raw.replace(/#eldenteslim/gi, "");
+  let raw = String(input ?? "");
+  raw = raw.replace(
+    /#(?:victoria[a-z0-9_]*|izmir[a-zçğıöşü0-9_-]*elden[a-zçğıöşü0-9_-]*|elden[_-]?[tl]eslim[a-zçğıöşü0-9_-]*)/gi,
+    ""
+  );
+  raw = sanitizeBrandText(raw);
   const tags = raw
     .split(/\s+/)
     .map((t) => t.trim())
@@ -144,21 +194,30 @@ async function callGeminiJson(
   const textModels = ["gemini-3.5-flash-lite", "gemini-helium"];
   let lastStatus = 502;
   let lastErr = "Metin servisi yanıt vermedi.";
+  let saw429 = false;
 
   for (const model of textModels) {
-    const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     try {
-      const gRes = await fetch(gUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseMimeType: "application/json" },
-        }),
-      });
+      const gRes = await fetchWithTimeout(
+        gUrl,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: "application/json" },
+          }),
+        },
+        25000
+      );
       if (!gRes.ok) {
+        if (gRes.status === 429) saw429 = true;
         lastStatus = gRes.status;
-        lastErr = (await gRes.text()).slice(0, 220);
+        lastErr = `Model ${model} HTTP ${gRes.status}`;
         continue;
       }
       const data = await gRes.json();
@@ -179,7 +238,7 @@ async function callGeminiJson(
     }
   }
 
-  return { ok: false, status: lastStatus, error: lastErr };
+  return { ok: false, status: saw429 ? 429 : lastStatus, error: lastErr };
 }
 
 function roundTo50(n: number): number {
@@ -247,9 +306,11 @@ Deno.serve(async (req: Request) => {
     return jsonResp(500, { error: "Supabase ortam yapılandırması eksik." }, origin);
   }
 
-  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    headers: { apikey: supabaseAnonKey, Authorization: authHeader },
-  });
+  const userRes = await fetchWithTimeout(
+    `${supabaseUrl}/auth/v1/user`,
+    { headers: { apikey: supabaseAnonKey, Authorization: authHeader } },
+    8000
+  );
   if (!userRes.ok) {
     return jsonResp(401, { error: "Geçersiz veya süresi dolmuş oturum." }, origin);
   }
@@ -259,9 +320,10 @@ Deno.serve(async (req: Request) => {
     return jsonResp(401, { error: "Kullanıcı kimliği okunamadı." }, origin);
   }
 
-  const roleRes = await fetch(
+  const roleRes = await fetchWithTimeout(
     `${supabaseUrl}/rest/v1/team_members?user_id=eq.${encodeURIComponent(userId)}&select=role`,
-    { headers: { apikey: supabaseAnonKey, Authorization: authHeader } }
+    { headers: { apikey: supabaseAnonKey, Authorization: authHeader } },
+    8000
   );
   if (!roleRes.ok) {
     return jsonResp(403, { error: "Yetki doğrulaması başarısız." }, origin);
@@ -283,9 +345,10 @@ Deno.serve(async (req: Request) => {
 
   /* 0. NOTIFY ORDER (Zapier webhook relay — allowed for admin & viewer, no Gemini key needed) */
   if (action === "notify_order") {
-    const cfgRes = await fetch(
+    const cfgRes = await fetchWithTimeout(
       `${supabaseUrl}/rest/v1/app_settings?key=eq.config&select=value`,
-      { headers: { apikey: supabaseAnonKey, Authorization: authHeader } }
+      { headers: { apikey: supabaseAnonKey, Authorization: authHeader } },
+      8000
     );
     if (!cfgRes.ok) {
       return jsonResp(502, { error: "Mağaza ayarları okunamadı." }, origin);
@@ -297,38 +360,39 @@ Deno.serve(async (req: Request) => {
     if (!webhookUrl) {
       return jsonResp(200, { ok: true, skipped: true, reason: "Webhook URL tanımlı değil." }, origin);
     }
-    if (!webhookUrl.startsWith("https://hooks.zapier.com/")) {
-      return jsonResp(400, { error: "Yalnızca https://hooks.zapier.com/ adresleri desteklenir." }, origin);
+    if (!isAllowedZapierWebhook(webhookUrl)) {
+      return jsonResp(400, { error: "Yalnızca geçerli https://hooks.zapier.com/hooks/catch/... adresleri desteklenir." }, origin);
     }
 
     const orderPayload = {
-      event: String(body.event || "order_event").slice(0, 40),
-      orderId: String(body.orderId || "").slice(0, 40),
-      tarih: String(body.tarih || new Date().toISOString()).slice(0, 40),
-      musteri_ad: String(body.musteri_ad || "").slice(0, 120),
-      urun_ad: String(body.urun_ad || "").slice(0, 160),
-      beden: String(body.beden || "").slice(0, 40),
+      event: csvSafeCell(body.event || "order_event", 40),
+      orderId: csvSafeCell(body.orderId || "", 40),
+      tarih: csvSafeCell(body.tarih || new Date().toISOString(), 40),
+      musteri_ad: csvSafeCell(body.musteri_ad || "", 120),
+      urun_ad: csvSafeCell(body.urun_ad || "", 160),
+      beden: csvSafeCell(body.beden || "", 40),
       adet: Number(body.adet) || 0,
       satis_tutari: Number(body.satis_tutari) || 0,
       net_kar: Number(body.net_kar) || 0,
-      kargo_turu: String(body.kargo_turu || "").slice(0, 80),
-      kargo_kod: String(body.kargo_kod || "").slice(0, 80),
-      durum: String(body.durum || "").slice(0, 40),
-      notlar: String(body.notlar || "").slice(0, 300),
+      kargo_turu: csvSafeCell(body.kargo_turu || "", 80),
+      kargo_kod: csvSafeCell(body.kargo_kod || "", 80),
+      durum: csvSafeCell(body.durum || "", 40),
+      notlar: csvSafeCell(body.notlar || "", 300),
       actorRole: role,
       source: "asmin-lingerie-panel",
     };
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
-      const zRes = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderPayload),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
+      const zRes = await fetchWithTimeout(
+        webhookUrl,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(orderPayload),
+          redirect: "error",
+        },
+        10000
+      );
       return jsonResp(200, { ok: true, delivered: zRes.ok, status: zRes.status }, origin);
     } catch (e) {
       return jsonResp(502, { ok: false, error: e instanceof Error ? e.message : "Webhook bağlantı hatası" }, origin);
@@ -359,15 +423,8 @@ Deno.serve(async (req: Request) => {
     const price = String(body.price || "").slice(0, 40);
     const sizes = String(body.sizes || "").slice(0, 120);
     const extraNote = String(body.extraNote || "").slice(0, 300);
-    const customCatsRaw = Array.isArray(body.categories) ? body.categories : [];
-    const allowedCats = new Set<string>(VALID_CATEGORIES);
-    for (const c of customCatsRaw.slice(0, 30)) {
-      const cleaned = sanitizeBrandText(c).slice(0, 60);
-      if (cleaned) allowedCats.add(cleaned);
-    }
-    const catListText = Array.from(allowedCats).map((c) => `'${c}'`).join(", ");
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const mimeType = normalizeMimeType(body.mimeType);
 
     if (imageBase64 && imageBase64.length > 4_800_000) {
       return jsonResp(413, { error: "Fotoğraf boyutu çok büyük (maks ~3.5 MB)." }, origin);
@@ -418,7 +475,7 @@ Deno.serve(async (req: Request) => {
   /* 2. STUDIO DIRECTOR */
   if (action === "studio_director") {
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const mimeType = normalizeMimeType(body.mimeType);
     const category = String(body.category || "fantezi").slice(0, 40);
     const reqStyle = String(body.style || "flatlay").slice(0, 40);
     const customNote = String(body.customNote || "").slice(0, 240);
@@ -494,7 +551,7 @@ Deno.serve(async (req: Request) => {
     const productName = String(body.productName || "").slice(0, 120);
     const customNote = String(body.customNote || "").slice(0, 300);
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const mimeType = normalizeMimeType(body.mimeType);
 
     if (imageBase64 && imageBase64.length > 5_200_000) {
       return jsonResp(413, { error: "Fotoğraf boyutu çok büyük (maks ~3.8 MB)." }, origin);
@@ -564,7 +621,7 @@ Deno.serve(async (req: Request) => {
   /* 3. PARSE RECEIPT */
   if (action === "parse_receipt") {
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const mimeType = normalizeMimeType(body.mimeType);
     const extraNote = String(body.extraNote || "").slice(0, 300);
     const customCatsRaw = Array.isArray(body.categories) ? body.categories : [];
     const allowedCats = new Set<string>(VALID_CATEGORIES);
@@ -590,7 +647,7 @@ Deno.serve(async (req: Request) => {
       "- Satırdaki Miktar (adet) ve Birim Fiyatı doğru oku. Eğer sadece Toplam Tutar okunabiliyorsa unitCost = toplam / adet olarak hesapla.",
       `- Kategori sadece şu değerlerden biri olmalı: ${catListText}.`,
       "- paketTipi: pijama/kalın set için 'buyuk_kutu', sütyen/fantezi/elbise için 'kucuk_kutu', külot/tanga için 'opak_poset'.",
-      "- bedenTipi: fişteki ipucuna göre sadece şu değerlerden birini seç: 'S-M-L-XL', 'S-5XL', 'S-M..XL-XXL', 'XL-5XL', '75B-95B', '4-14 Yaş', 'Standart'. İpucu yoksa Sütyen Takımları -> '75B-95B', Çocuk Pijama -> '4-14 Yaş', Külot -> 'Standart', diğerleri -> 'S-M-L-XL'.",
+      "- bedenTipi: fişteki ipucuna göre sadece şu değerlerden birini seç: 'S-M-L-XL', 'S-5XL', 'S-M..XL-XXL', 'XL-5XL', 'XL-2XL-3XL', '75B-95B', '4-14 Yaş', '4-12 Yaş', 'S-M', 'L-XL', 'Standart'. İpucu yoksa Sütyen Takımları -> '75B-95B', Çocuk Pijama -> '4-14 Yaş', Külot -> 'Standart', diğerleri -> 'S-M-L-XL'.",
       "- suggestedPrice: TL cinsinden 50 TL'nin katına yukarı yuvarla, en az max(unitCost * 2.1, unitCost + 150) olsun.",
       extraNote ? `Kullanıcı notu: ${extraNote}` : "",
       "Sadece şu JSON şemasıyla yanıt ver:",
@@ -625,8 +682,8 @@ Deno.serve(async (req: Request) => {
       const rawSizeType = String(obj.bedenTipi || "");
       const sizeType = VALID_SIZE_TYPES.has(rawSizeType) ? rawSizeType : defaultSizeTypeForCategory(cat);
       return {
-        rawLine: sanitizeBrandText(obj.rawLine || "").slice(0, 120),
-        cleanName: sanitizeBrandText(obj.cleanName || obj.rawLine || "Yeni Ürün").slice(0, 100),
+        rawLine: scrubPiiText(obj.rawLine || "").slice(0, 120),
+        cleanName: scrubPiiText(obj.cleanName || obj.rawLine || "Yeni Ürün").slice(0, 100),
         category: cat,
         bedenTipi: sizeType,
         quantity: qty,
@@ -642,10 +699,10 @@ Deno.serve(async (req: Request) => {
     return jsonResp(
       200,
       {
-        supplier: sanitizeBrandText(r.data.supplier || "Toptancı").slice(0, 80),
+        supplier: scrubPiiText(r.data.supplier || "Toptancı").slice(0, 80),
         receiptDate: String(r.data.receiptDate || "").slice(0, 20),
         totalAmount,
-        notes: sanitizeBrandText(r.data.notes || "").slice(0, 240),
+        notes: scrubPiiText(r.data.notes || "").slice(0, 240),
         items,
         modelUsed: r.modelUsed,
       },
@@ -658,7 +715,7 @@ Deno.serve(async (req: Request) => {
     const customerMessage = String(body.customerMessage || "").slice(0, 1200);
     const tone = String(body.tone || "samimi");
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const mimeType = normalizeMimeType(body.mimeType);
     const catalogRaw = body.catalogSummary;
     const catalogText = (typeof catalogRaw === "string" ? catalogRaw : JSON.stringify(catalogRaw || [])).slice(0, 8000);
 
@@ -778,14 +835,15 @@ Deno.serve(async (req: Request) => {
     }
 
     let rawTelDigits = String(p.telefon || "").replace(/\D+/g, "");
-    if (rawTelDigits.length === 12 && rawTelDigits.startsWith("905")) rawTelDigits = "0" + rawTelDigits.slice(2);
+    if (rawTelDigits.length === 14 && rawTelDigits.startsWith("00905")) rawTelDigits = "0" + rawTelDigits.slice(4);
+    else if (rawTelDigits.length === 12 && rawTelDigits.startsWith("905")) rawTelDigits = "0" + rawTelDigits.slice(2);
     else if (rawTelDigits.length === 10 && rawTelDigits.startsWith("5")) rawTelDigits = "0" + rawTelDigits;
     const formattedTel = (rawTelDigits.length === 11 && rawTelDigits.startsWith("05"))
       ? `${rawTelDigits.slice(0, 4)} ${rawTelDigits.slice(4, 7)} ${rawTelDigits.slice(7, 9)} ${rawTelDigits.slice(9, 11)}`
       : String(p.telefon || "").slice(0, 32);
 
     const rawBeden = String(p.beden || "").trim();
-    const normBeden = rawBeden.toLocaleLowerCase("tr-TR") === "tek beden" ? "Standart" : rawBeden.slice(0, 24);
+    const normBeden = /^tek\s*beden$/i.test(rawBeden.toLocaleLowerCase("tr-TR")) ? "Standart" : rawBeden.slice(0, 24);
     const guvenRaw = String(p.guven || "orta").toLowerCase();
     const guven = (guvenRaw === "yuksek" || guvenRaw === "dusuk") ? guvenRaw : "orta";
 
@@ -860,11 +918,11 @@ Deno.serve(async (req: Request) => {
   /* 6. GENERATE IMAGE */
   if (action === "generate_image") {
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
-    const category = String(body.category || "fantezi");
-    const style = String(body.style || "manken");
-    const fabric = String(body.fabric || "auto_lock");
-    const customNote = String(body.customNote || "");
+    const mimeType = normalizeMimeType(body.mimeType);
+    const category = String(body.category || "fantezi").slice(0, 40);
+    const style = String(body.style || "manken").slice(0, 40);
+    const fabric = body.fabric === "saten" ? "saten" : "auto_lock";
+    const customNote = String(body.customNote || "").slice(0, 240);
 
     if (!imageBase64) {
       return jsonResp(400, { error: "Lütfen önce bir ürün fotoğrafı seçin." }, origin);
@@ -880,26 +938,33 @@ Deno.serve(async (req: Request) => {
     let lastErr = "Görsel üretilemedi.";
 
     for (const model of imgModels) {
-      const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       try {
-        const gRes = await fetch(gUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inlineData: { mimeType, data: imageBase64 } },
-                ],
-              },
-            ],
-            generationConfig: { responseModalities: ["IMAGE"] },
-          }),
-        });
+        const gRes = await fetchWithTimeout(
+          gUrl,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: prompt },
+                    { inlineData: { mimeType, data: imageBase64 } },
+                  ],
+                },
+              ],
+              generationConfig: { responseModalities: ["IMAGE"] },
+            }),
+          },
+          45000
+        );
         if (!gRes.ok) {
           if (gRes.status === 429) quotaHitCount++;
-          lastErr = (await gRes.text()).slice(0, 200);
+          lastErr = `Model ${model} HTTP ${gRes.status}`;
           continue;
         }
         const data = await gRes.json();
@@ -932,7 +997,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (quotaHitCount > 0 && quotaHitCount >= imgModels.length) {
+    if (quotaHitCount > 0) {
       return jsonResp(
         402,
         {

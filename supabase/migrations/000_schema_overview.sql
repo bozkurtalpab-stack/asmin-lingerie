@@ -5,6 +5,7 @@
 --   3. asmin_v5_catalog_and_ops
 --   4. partner_order_fulfillment_rpc
 --   5. revoke_anon_fulfillment_rpc
+--   6. add_orders_urun_id_index_and_rpc_guards
 
 CREATE TABLE IF NOT EXISTS public.team_members (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -41,7 +42,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   musteri_ad text NOT NULL,
   telefon text NOT NULL DEFAULT '',
   sehir_adres text NOT NULL DEFAULT '',
-  urun_id text,
+  urun_id text REFERENCES public.products(id) ON DELETE SET NULL,
   urun_ad text NOT NULL,
   beden text NOT NULL DEFAULT '',
   adet integer NOT NULL DEFAULT 1,
@@ -74,6 +75,11 @@ CREATE TABLE IF NOT EXISTS public.app_settings (
   value jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE INDEX IF NOT EXISTS idx_products_kategori ON public.products (kategori);
+CREATE INDEX IF NOT EXISTS idx_orders_tarih ON public.orders (tarih DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_urun_id ON public.orders (urun_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_tarih ON public.ledger_entries (tarih DESC);
 
 -- RLS enabled on all tables; anon revoked on raw tables.
 ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
@@ -161,7 +167,10 @@ AS $$
       SELECT jsonb_build_object(
         'instagram_handle', COALESCE(NULLIF(trim(value->>'instagramHandle'), ''), 'asminlingerie'),
         'whatsapp_tel', COALESCE(trim(value->>'whatsappTel'), ''),
-        'sabit_kargo_musteri', COALESCE((value->>'sabitKargoMusteri')::numeric, 110),
+        'sabit_kargo_musteri', CASE
+          WHEN (value->>'sabitKargoMusteri') ~ '^[0-9]+(\.[0-9]+)?$' THEN (value->>'sabitKargoMusteri')::numeric
+          ELSE 110
+        END,
         'kargo_notu', '%100 Gizli Paketleme • Türkiye Geneli İndirimli Sabit Kargo'
       )
       FROM public.app_settings
@@ -202,11 +211,11 @@ BEGIN
     RAISE EXCEPTION 'Yetkisiz islem';
   END IF;
 
-  IF v_role = 'viewer' AND p_durum NOT IN ('Hazırlanıyor', 'Paket Hazır', 'Kargoda', 'Teslim Edildi') THEN
+  IF v_role = 'viewer' AND COALESCE(p_durum, '') NOT IN ('Hazırlanıyor', 'Paket Hazır', 'Kargoda', 'Teslim Edildi') THEN
     RAISE EXCEPTION 'Gozlemci/kargo hesabi yalnizca hazirlama/paket/kargo/teslim durumlarini guncelleyebilir';
   END IF;
 
-  IF v_role = 'admin' AND p_durum NOT IN ('Hazırlanıyor', 'Paket Hazır', 'Kargoda', 'Teslim Edildi', 'İptal Edildi') THEN
+  IF v_role = 'admin' AND COALESCE(p_durum, '') NOT IN ('Hazırlanıyor', 'Paket Hazır', 'Kargoda', 'Teslim Edildi', 'İptal Edildi') THEN
     RAISE EXCEPTION 'Gecersiz siparis durumu';
   END IF;
 
@@ -216,10 +225,11 @@ BEGIN
     kargo_kod = left(trim(COALESCE(p_kargo_kod, '')), 80),
     notlar = left(trim(COALESCE(p_notlar, '')), 300)
   WHERE id = p_order_id
+    AND (v_role = 'admin' OR durum <> 'İptal Edildi')
   RETURNING * INTO v_row;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Siparis bulunamadi';
+    RAISE EXCEPTION 'Siparis bulunamadi veya iptal edilmis siparis guncellenemez';
   END IF;
 
   RETURN jsonb_build_object(

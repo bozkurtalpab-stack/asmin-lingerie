@@ -1,0 +1,17 @@
+{
+  "name": "asmin-lingerie-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automated Playwright E2E, RBAC, accessibility, PWA, and read-only live security tests for Asmin Lingerie App.",
+  "scripts": {
+    "test": "playwright test",
+    "test:mock": "playwright test --grep-invert @live",
+    "test:live": "playwright test --grep @live",
+    "test:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.51.1",
+    "lighthouse": "^12.4.0"
+  }
+}

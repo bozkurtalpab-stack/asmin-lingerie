@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEXT_EXTS = {'.html', '.js', '.ts', '.sql', '.md', '.yml', '.yaml', '.webmanifest', '.json', '.py', '.ps1'}
-SKIP_DIRS = {'.git', 'local-private', '__pycache__'}
+SKIP_DIRS = {'.git', 'local-private', '__pycache__', 'node_modules', 'test-results', 'playwright-report', 'lighthouse-report'}
 
 UNSAFE_SINK_PATTERNS = [
     r'\.innerHTML\b',
@@ -15,6 +15,20 @@ UNSAFE_SINK_PATTERNS = [
     r'\binsertAdjacentHTML\b',
     r'\bdocument\.write\b',
     r'\beval\(',
+]
+
+BRAND_REGRESSION_FILES = {
+    'index.html',
+    'vitrin.html',
+    'sw.js',
+    'manifest.webmanifest',
+    os.path.join('supabase', 'functions', 'gemini-studio', 'index.ts'),
+}
+
+BRAND_REGRESSION_PATTERNS = [
+    (r'#6[bB]1[dD]3[aA]', 'RETIRED_BURGUNDY_HEX'),
+    (r'107\s*,\s*29\s*,\s*58', 'RETIRED_BURGUNDY_RGB'),
+    (r'asmin_logo_(?:koyu|acik)', 'RETIRED_LOGO_ASSET'),
 ]
 
 SECRET_PATTERNS = [
@@ -56,6 +70,12 @@ def main() -> int:
                     for pat in UNSAFE_SINK_PATTERNS:
                         if re.search(pat, line):
                             errors.append(f'UNSAFE_SINK in {rel}:{idx}')
+
+            if rel in BRAND_REGRESSION_FILES:
+                for idx, line in enumerate(txt.splitlines(), 1):
+                    for pat, label in BRAND_REGRESSION_PATTERNS:
+                        if re.search(pat, line):
+                            errors.append(f'BRAND_REGRESSION ({label}) in {rel}:{idx}')
 
     for fn in ('index.html', 'vitrin.html'):
         txt = open(os.path.join(ROOT, fn), 'r', encoding='utf-8').read()

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'asmin-shell-v12';
+const CACHE_NAME = 'asmin-shell-v13';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -16,7 +16,11 @@ const SHELL_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) =>
+        Promise.allSettled(SHELL_ASSETS.map((asset) => cache.add(asset)))
+      )
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -32,9 +36,15 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
   // Never cache Supabase API, auth, private storage, or dynamic esm.sh/imgly WASM modules
-  if (url.hostname.includes('supabase.co') || url.hostname.includes('esm.sh') || url.hostname.includes('staticimgly.com') || url.pathname.includes('/storage/')) {
+  if (
+    url.hostname.includes('supabase.co') ||
+    url.hostname.includes('esm.sh') ||
+    url.hostname.includes('staticimgly.com') ||
+    url.pathname.includes('/storage/')
+  ) {
     return;
   }
 
@@ -48,6 +58,13 @@ self.addEventListener('fetch', (event) => {
         }
         return resp;
       })
-      .catch(() => caches.match(req))
+      .catch(async () => {
+        const exact = await caches.match(req, { ignoreSearch: true });
+        if (exact) return exact;
+        if (req.mode === 'navigate') {
+          return caches.match('./index.html') || caches.match('./');
+        }
+        return Response.error();
+      })
   );
 });

@@ -5,6 +5,8 @@ on:
     - cron: '23 6 */4 * *'
   workflow_dispatch:
 
+permissions: {}
+
 concurrency:
   group: supabase-keep-alive
   cancel-in-progress: false
@@ -12,17 +14,23 @@ concurrency:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Ping Supabase REST endpoint
+      - name: Ping Supabase public RPC endpoint
         run: |
-          URL="https://yjmbygeikvemgxjjemco.supabase.co/rest/v1/"
+          URL="https://yjmbygeikvemgxjjemco.supabase.co/rest/v1/rpc/get_public_shop_info"
           KEY="sb_publishable_iqDTeMFgTzYtcShbrafgTA_PYvi4P-7"
           for delay in 0 15 30; do
             if [ "$delay" -gt 0 ]; then sleep "$delay"; fi
-            CODE=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 20 --max-time 60 -H "apikey: $KEY" "$URL" || echo "000")
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 20 --max-time 60 -X POST -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}' "$URL" || true)
+            CODE="${CODE:-000}"
             echo "Attempt delay=${delay}s HTTP=$CODE"
-            if [ "$CODE" = "200" ] || [ "$CODE" = "401" ] || [ "$CODE" = "404" ]; then
+            if [ "$CODE" = "200" ]; then
               exit 0
+            fi
+            if [ "$CODE" != "000" ] && [ "$CODE" != "429" ] && [ "$CODE" -lt 500 ]; then
+              echo "Non-retryable HTTP status: $CODE"
+              exit 1
             fi
           done
           exit 1

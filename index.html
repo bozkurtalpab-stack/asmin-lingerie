@@ -2,6 +2,8 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://127.0.0.1:8791; connect-src 'self' https://yjmbygeikvemgxjjemco.supabase.co wss://yjmbygeikvemgxjjemco.supabase.co https://cdn.jsdelivr.net https://esm.sh https://staticimgly.com; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta name="description" content="Asmin Lingerie — Kendini özel hisset... Online stok, sipariş, ortak kasa ve AI satış yönetim paneli." />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#8C4A3E" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#241715" />
@@ -59,7 +61,7 @@
       background: var(--bg);
       color: var(--ink);
       min-height: 100dvh;
-      overflow-x: hidden;
+      overflow-x: clip;
       line-height: 1.48;
     }
 
@@ -76,7 +78,10 @@
     }
     input:focus, textarea:focus, select:focus {
       border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(107, 29, 58, 0.12);
+      box-shadow: 0 0 0 3px rgba(140, 74, 62, 0.18);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
     }
     button, [role="button"], .chip, .nav-btn, .filter-chip {
       touch-action: manipulation;
@@ -238,7 +243,10 @@
     .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     .main-area {
+      position: relative;
+      z-index: 1;
       flex: 1;
+      min-width: 0;
       padding: 14px 14px calc(var(--nav-h) + 30px + env(safe-area-inset-bottom, 0px));
     }
     .tab-panel { display: none; }
@@ -283,6 +291,7 @@
       display: flex;
       gap: 7px;
       overflow-x: auto;
+      max-width: 100%;
       padding-bottom: 6px;
       margin-bottom: 10px;
       scrollbar-width: none;
@@ -315,6 +324,8 @@
       padding: 14px;
       box-shadow: var(--shadow);
       margin-bottom: 11px;
+      overflow-wrap: anywhere;
+      min-width: 0;
     }
     .cards-grid .card { margin-bottom: 0; }
 
@@ -537,7 +548,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      z-index: 40;
+      z-index: 100;
       background: rgba(255, 255, 255, 0.98);
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
@@ -676,7 +687,7 @@
   <!-- GİRİŞ EKRANI (Dışarıdan ziyaretçinin gördüğü tek ekran — sıfır ticari veri) -->
   <section id="authScreen" class="auth-screen" aria-label="Yönetici Girişi">
     <div class="auth-card">
-      <img class="auth-logo" src="./assets/asmin_marka_rozet.png" alt="Asmin Lingerie" />
+      <img class="auth-logo" src="./assets/asmin_rozet_yuvarlak.png" alt="Asmin Lingerie" width="124" height="124" fetchpriority="high" />
       <h1 class="auth-title">ASMIN LINGERIE</h1>
       <p class="auth-slogan">Kendini özel hisset...</p>
       <p class="auth-sub">Ortak Yönetim Paneli • Yalnızca Yetkili Ekip</p>
@@ -700,7 +711,7 @@
   <div id="appShell" class="app-shell hidden">
     <header class="app-header">
       <div class="brand-lockup">
-        <img class="brand-img" src="./assets/asmin_marka_rozet.png" alt="" />
+        <img class="brand-img" src="./assets/asmin_icon_192.png" alt="" width="36" height="36" />
         <div class="brand-text">
           <div class="brand-title">ASMIN LINGERIE</div>
           <div id="userGreeting" class="brand-sub">Kendini özel hisset...</div>
@@ -863,11 +874,11 @@
           </div>
           <div class="field">
             <label for="pAlis">Alış (TL)</label>
-            <input id="pAlis" type="number" step="0.01" inputmode="decimal" required />
+            <input id="pAlis" type="number" min="0" step="0.01" inputmode="decimal" required />
           </div>
           <div class="field">
             <label for="pSatis">Satış (TL)</label>
-            <input id="pSatis" type="number" step="0.01" inputmode="decimal" required />
+            <input id="pSatis" type="number" min="0" step="0.01" inputmode="decimal" required />
           </div>
           <div class="field">
             <label for="pBedenTipi">Beden Tipi</label>
@@ -943,7 +954,7 @@
           </div>
           <div class="field">
             <label for="oSatis">Toplam Satış (TL)</label>
-            <input id="oSatis" type="number" step="0.01" inputmode="decimal" required />
+            <input id="oSatis" type="number" min="0" step="0.01" inputmode="decimal" required />
           </div>
           <div class="field">
             <label for="oOdeme">Ödeme Kanalı</label>
@@ -970,7 +981,7 @@
           </div>
           <div class="field">
             <label for="oKargoMaliyet">Kargo Ücreti (TL)</label>
-            <input id="oKargoMaliyet" type="number" step="0.01" inputmode="decimal" value="110" />
+            <input id="oKargoMaliyet" type="number" min="0" step="0.01" inputmode="decimal" value="110" />
           </div>
           <div class="field">
             <label for="oKargoOdeyen">Kargoyu Kim Ödüyor?</label>
@@ -1036,7 +1047,7 @@
           </div>
           <div class="field">
             <label for="kTutar">Tutar (TL)</label>
-            <input id="kTutar" type="number" step="0.01" inputmode="decimal" required />
+            <input id="kTutar" type="number" min="0" step="0.01" inputmode="decimal" required />
           </div>
           <div class="field full">
             <label for="kTarih">Tarih &amp; Saat</label>
@@ -1290,6 +1301,7 @@
         if (LOGO_CACHE[src] && LOGO_CACHE[src].complete && LOGO_CACHE[src].naturalWidth > 0) return Promise.resolve(LOGO_CACHE[src]);
         return new Promise(function (resolve) {
           var im = new Image();
+          if (/^https?:\/\//i.test(String(src || ''))) im.crossOrigin = 'anonymous';
           im.onload = function () { LOGO_CACHE[src] = im; resolve(im); };
           im.onerror = function () { resolve(null); };
           im.src = src;
@@ -1301,10 +1313,16 @@
         var fn = mod.removeBackground || (mod.default && mod.default.removeBackground) || mod.default;
         if (typeof fn !== 'function') throw new Error('Modül yüklenemedi');
         var work = fn(dataUrl, { model: 'isnet_quint8', output: { format: 'image/png', quality: 0.9 } });
+        var timerId = null;
         var timer = new Promise(function (_, reject) {
-          setTimeout(function () { reject(new Error('Zaman aşımı')); }, timeoutMs || 45000);
+          timerId = setTimeout(function () { reject(new Error('Zaman aşımı')); }, timeoutMs || 45000);
         });
-        var outBlob = await Promise.race([work, timer]);
+        var outBlob;
+        try {
+          outBlob = await Promise.race([work, timer]);
+        } finally {
+          if (timerId) clearTimeout(timerId);
+        }
         return await new Promise(function (resolve, reject) {
           var fr = new FileReader();
           fr.onload = function () { resolve(fr.result); };
@@ -2132,6 +2150,12 @@
       function clearUrlCache() {
         try { localStorage.removeItem(URL_CACHE_KEY); } catch (e) {}
         state.photoUrls = {};
+      }
+      function getSignedUrl(path) {
+        return path ? (state.photoUrls[path] || '') : '';
+      }
+      function makeUniqueId(prefix) {
+        return prefix + '-' + Date.now().toString(36).slice(-5).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
       }
 
       async function hydrateSignedUrls(paths) {
@@ -3204,20 +3228,25 @@
               type: 'button', className: 'btn btn-sm btn-primary btn-block', text: '📦 Paket / Kargo Durumunu Kaydet',
               onclick: async function () {
                 pSaveBtn.disabled = true;
-                var res = await sb.rpc('update_order_fulfillment', {
-                  p_order_id: s.id,
-                  p_durum: pDurSel.value,
-                  p_kargo_kod: pKodIn.value.trim(),
-                  p_notlar: pNotIn.value.trim()
-                });
-                pSaveBtn.disabled = false;
-                if (res.error) { showToast('Güncellenemedi: ' + res.error.message); return; }
-                s.durum = pDurSel.value;
-                s.kargo_kod = pKodIn.value.trim();
-                s.notlar = pNotIn.value.trim();
-                notifyOrderWebhook('fulfillment_update', s);
-                renderOrders();
-                showToast('Kargo durumu güncellendi: ' + s.durum);
+                try {
+                  var res = await sb.rpc('update_order_fulfillment', {
+                    p_order_id: s.id,
+                    p_durum: pDurSel.value,
+                    p_kargo_kod: pKodIn.value.trim(),
+                    p_notlar: pNotIn.value.trim()
+                  });
+                  if (res.error) { showToast('Güncellenemedi: ' + res.error.message); return; }
+                  s.durum = pDurSel.value;
+                  s.kargo_kod = pKodIn.value.trim();
+                  s.notlar = pNotIn.value.trim();
+                  notifyOrderWebhook('fulfillment_update', s);
+                  renderOrders();
+                  showToast('Kargo durumu güncellendi: ' + s.durum);
+                } catch (err) {
+                  showToast('Hata: ' + (err && err.message ? err.message : 'Güncellenemedi'));
+                } finally {
+                  pSaveBtn.disabled = false;
+                }
               }
             });
             partnerPanel = el('div', { style: 'margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--bg);display:flex;flex-direction:column;gap:6px;' }, [
@@ -3290,9 +3319,14 @@
                     if (entered === null) return;
                     kod = entered.trim();
                     if (kod) {
+                      var trRes = await sb.from('orders').update({ kargo_kod: kod, durum: 'Kargoda' }).eq('id', s.id);
+                      if (trRes.error) {
+                        showToast('Takip kodu kaydedilemedi: ' + trRes.error.message);
+                        return;
+                      }
                       s.kargo_kod = kod;
                       s.durum = 'Kargoda';
-                      await sb.from('orders').update({ kargo_kod: kod, durum: 'Kargoda' }).eq('id', s.id);
+                      notifyOrderWebhook('fulfillment_update', s);
                       renderOrders();
                     }
                   }
@@ -3313,14 +3347,39 @@
         if (!isAdmin()) { showToast('Yalnızca kargo/paket güncelleme yetkiniz var.'); return; }
         var s = state.siparisler.find(function (x) { return x.id === id; });
         if (!s) return;
-        s.durum = durum;
-        renderOrders();
+        var prevDurum = s.durum;
+        if (prevDurum === durum) return;
         var res = await sb.from('orders').update({ durum: durum }).eq('id', id);
-        if (res.error) showToast('Güncellenemedi: ' + res.error.message);
-        else {
-          notifyOrderWebhook('fulfillment_update', s);
-          showToast('Durum: ' + durum);
+        if (res.error) {
+          renderOrders();
+          showToast('Güncellenemedi: ' + res.error.message);
+          return;
         }
+        s.durum = durum;
+
+        if (prevDurum !== 'İptal Edildi' && durum === 'İptal Edildi') {
+          var warnings = [];
+          if (s.urun_id && s.beden && Number(s.adet) > 0) {
+            var prod = state.urunler.find(function (x) { return x.id === s.urun_id; });
+            if (prod) {
+              var nextB = Object.assign({}, prod.bedenler || {});
+              nextB[s.beden] = (Number(nextB[s.beden]) || 0) + Number(s.adet);
+              var pRes = await sb.from('products').update({ bedenler: nextB, updated_at: new Date().toISOString() }).eq('id', prod.id);
+              if (pRes.error) warnings.push('Stok iadesi başarısız');
+              else prod.bedenler = nextB;
+            }
+          }
+          var lRes = await sb.from('ledger_entries').delete().eq('ilgili_id', s.id).eq('tip', 'gelir');
+          if (lRes.error) warnings.push('Kasa kaydı silinemedi');
+          notifyOrderWebhook('order_cancelled', s);
+          await loadAllData();
+          showToast(warnings.length ? ('İptal edildi (' + warnings.join(', ') + ')') : 'Sipariş iptal edildi, stok ve kasa geri alındı.');
+          return;
+        }
+
+        renderOrders();
+        notifyOrderWebhook('fulfillment_update', s);
+        showToast('Durum: ' + durum);
       }
 
       /* ---------- KASA ---------- */
@@ -3432,8 +3491,13 @@
 
       function renderKasa() {
         renderKasaReportMonths();
-        var ciro = 0, netKar = 0;
-        state.siparisler.forEach(function (s) { ciro += Number(s.satis_tutari) || 0; netKar += Number(s.net_kar) || 0; });
+        var ciro = 0, netKar = 0, aktifSiparisSay = 0;
+        state.siparisler.forEach(function (s) {
+          if (s.durum === 'İptal Edildi') return;
+          aktifSiparisSay += 1;
+          ciro += Number(s.satis_tutari) || 0;
+          netKar += Number(s.net_kar) || 0;
+        });
 
         var stokOut = 0, ambalajOut = 0, cekim = 0;
         var kanallar = { 'Ortak 1 - Nakit': 0, 'Ortak 2 - IBAN': 0, 'Ortak 2 - Nakit': 0 };
@@ -3453,8 +3517,8 @@
 
         clearAndAppend(document.getElementById('kasaKpis'), [
           el('div', { className: 'kpi-card highlight' }, [el('div', { className: 'kpi-lbl', text: 'Toplam Kasa' }), el('div', { className: 'kpi-val', text: fmtTL(toplamKasa) }), el('div', { className: 'kpi-sub', text: 'Sermaye: ' + fmtTL(state.config.baslangicSermayesi) })]),
-          el('div', { className: 'kpi-card' }, [el('div', { className: 'kpi-lbl', text: 'Sipariş Net Kâr' }), el('div', { className: 'kpi-val', text: fmtTL(netKar) }), el('div', { className: 'kpi-sub', text: 'Kişi başı: ' + fmtTL(netKar / 2) })]),
-          el('div', { className: 'kpi-card' }, [el('div', { className: 'kpi-lbl', text: 'Kayıtlı Ciro' }), el('div', { className: 'kpi-val', text: fmtTL(ciro) }), el('div', { className: 'kpi-sub', text: state.siparisler.length + ' sipariş' })]),
+          el('div', { className: 'kpi-card' }, [el('div', { className: 'kpi-lbl', text: 'Sipariş Net Kâr' }), el('div', { className: 'kpi-val', text: fmtTL(netKar) }), el('div', { className: 'kpi-sub', text: 'Kişi başı: ' + fmtTL(Math.round((netKar / 2) * 100) / 100) })]),
+          el('div', { className: 'kpi-card' }, [el('div', { className: 'kpi-lbl', text: 'Kayıtlı Ciro' }), el('div', { className: 'kpi-val', text: fmtTL(ciro) }), el('div', { className: 'kpi-sub', text: aktifSiparisSay + ' aktif sipariş' })]),
           el('div', { className: 'kpi-card' }, [el('div', { className: 'kpi-lbl', text: 'Stok + Ambalaj' }), el('div', { className: 'kpi-val', text: fmtTL(stokOut + ambalajOut) }), el('div', { className: 'kpi-sub', text: 'Çekilen: ' + fmtTL(cekim) })])
         ]);
 
@@ -4060,6 +4124,7 @@
               el('div', { className: 'field' }, [
                 el('label', { text: 'Katalogdan Ürün (İsteğe Bağlı)' }),
                 el('select', {
+                  'aria-label': 'Katalogdan Ürün',
                   onchange: function (e) {
                     state.studioProductId = e.target.value;
                     var p = getStudioProduct();
@@ -4083,6 +4148,7 @@
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Kategori' }),
                   el('select', {
+                    'aria-label': 'Stüdyo kategorisi',
                     onchange: function (e) {
                       state.studioCat = e.target.value;
                       if (state.studioStyle === 'editoryal_manken' && state.studioCat !== 'kulot') {
@@ -4108,6 +4174,7 @@
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Çekim Stili' }),
                   el('select', {
+                    'aria-label': 'Çekim stili',
                     onchange: function (e) {
                       state.studioStyle = e.target.value;
                       renderStudio();
@@ -4135,6 +4202,7 @@
               el('div', { className: 'field' }, [
                 el('label', { text: 'Satış Karesi (Tekli Modda)' }),
                 el('select', {
+                  'aria-label': 'Satış karesi',
                   disabled: state.studioPromptMode === 'pack',
                   onchange: function (e) { state.studioShot = e.target.value; renderStudio(); }
                 }, Object.keys(SHOT_PURPOSES).map(function (sk) {
@@ -4147,6 +4215,7 @@
               el('div', { className: 'field' }, [
                 el('label', { text: 'Ek İstek (İsteğe Bağlı)' }),
                 el('input', {
+                  'aria-label': 'Ek istek',
                   type: 'text',
                   value: state.studioNote,
                   placeholder: 'Örn: sıcak krem zemin, ürün hafif çapraz dursun',
@@ -4271,7 +4340,7 @@
               el('div', { className: 'form-grid' }, [
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Instagram Boyutu' }),
-                  el('select', { onchange: function (e) { state.studioFormat = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                  el('select', { 'aria-label': 'Instagram boyutu', onchange: function (e) { state.studioFormat = e.target.value; drawStudioCanvas(canvasEl); } }, [
                     ['4:5', '4:5 Post (1080×1350)'],
                     ['9:16', '9:16 Reels (1080×1920)'],
                     ['1:1', '1:1 Kare (1080×1080)']
@@ -4279,7 +4348,7 @@
                 ]),
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Işık / Butik Ton' }),
-                  el('select', { onchange: function (e) { state.studioFilter = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                  el('select', { 'aria-label': 'Işık ve butik ton', onchange: function (e) { state.studioFilter = e.target.value; drawStudioCanvas(canvasEl); } }, [
                     ['ai', '✨ Gemini AI Tonu'],
                     ['gunisigi', 'Doğal Gün Işığı'],
                     ['krem', 'Sıcak Krem'],
@@ -4289,7 +4358,7 @@
                 ]),
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Stüdyo Sahnesi (0 TL)' }),
-                  el('select', { onchange: function (e) {
+                  el('select', { 'aria-label': 'Stüdyo sahnesi', onchange: function (e) {
                     state.studioScene = e.target.value;
                     if (state.studioScene === 'none') state.studioRenderMode = 'cover';
                     else if (state.studioRenderMode === 'cover') state.studioRenderMode = state.studioCutoutDataUrl ? 'cutout' : 'editorial';
@@ -4305,7 +4374,7 @@
                 ]),
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Yerleşim Modu' }),
-                  el('select', { onchange: function (e) {
+                  el('select', { 'aria-label': 'Yerleşim modu', onchange: function (e) {
                     state.studioRenderMode = e.target.value;
                     if (state.studioRenderMode === 'cutout' && state.studioScene === 'none') state.studioScene = 'flatlay';
                     drawStudioCanvas(canvasEl);
@@ -4317,7 +4386,7 @@
                 ]),
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Resmi Marka Logosu' }),
-                  el('select', { onchange: function (e) { state.studioLogo = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                  el('select', { 'aria-label': 'Resmi marka logosu', onchange: function (e) { state.studioLogo = e.target.value; drawStudioCanvas(canvasEl); } }, [
                     ['marka', 'Resmi Marka Logosu (Tam • 1024px)'],
                     ['rozet', 'Resmi Rozet (Kompakt • 512px)'],
                     ['yok', 'Logosuz']
@@ -4325,7 +4394,7 @@
                 ]),
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Logo Konumu' }),
-                  el('select', { onchange: function (e) { state.studioLogoPos = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                  el('select', { 'aria-label': 'Logo konumu', onchange: function (e) { state.studioLogoPos = e.target.value; drawStudioCanvas(canvasEl); } }, [
                     ['tr', 'Sağ Üst (Önerilen)'],
                     ['tl', 'Sol Üst'],
                     ['br', 'Sağ Alt'],
@@ -4337,6 +4406,7 @@
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Logo Boyutu (%' + state.studioLogoScale + ')' }),
                   el('input', {
+                    'aria-label': 'Logo boyutu',
                     type: 'range', min: '12', max: '48', value: String(state.studioLogoScale),
                     oninput: function (e) { state.studioLogoScale = Number(e.target.value); e.target.previousSibling.textContent = 'Logo Boyutu (%' + state.studioLogoScale + ')'; drawStudioCanvas(canvasEl); }
                   })
@@ -4344,6 +4414,7 @@
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Logo Opaklık (%' + state.studioLogoOpacity + ')' }),
                   el('input', {
+                    'aria-label': 'Logo opaklık',
                     type: 'range', min: '45', max: '100', value: String(state.studioLogoOpacity),
                     oninput: function (e) { state.studioLogoOpacity = Number(e.target.value); e.target.previousSibling.textContent = 'Logo Opaklık (%' + state.studioLogoOpacity + ')'; drawStudioCanvas(canvasEl); }
                   })
@@ -4352,6 +4423,7 @@
               el('div', { className: 'field' }, [
                 el('label', { text: 'Alt Bilgi Şeridi (Boş bırakırsanız şerit kalkar)' }),
                 el('input', {
+                  'aria-label': 'Alt bilgi şeridi',
                   type: 'text',
                   value: state.studioRibbonText,
                   placeholder: 'Örn: %100 Gizli Kargo • İndirimli Sabit Kargo',
@@ -4360,7 +4432,7 @@
               ]),
               el('div', { className: 'field' }, [
                 el('label', { text: 'Stüdyo Zemin Rengi (Arka Plan Silinince)' }),
-                el('select', { onchange: function (e) { state.studioBgColor = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                el('select', { 'aria-label': 'Stüdyo zemin rengi', onchange: function (e) { state.studioBgColor = e.target.value; drawStudioCanvas(canvasEl); } }, [
                   ['#FDF7F6', 'Pudra Krem (#FDF7F6)'],
                   ['#FBECEF', 'Gül Pudra (#FBECEF)'],
                   ['#8C4A3E', 'Rose-Bronze (#8C4A3E)'],
@@ -5841,17 +5913,22 @@
         var btn = document.getElementById('btnLogin');
         btn.disabled = true; btn.textContent = 'Giriş yapılıyor...';
         document.getElementById('loginError').classList.add('hidden');
-        var res = await sb.auth.signInWithPassword({
-          email: document.getElementById('loginEmail').value.trim(),
-          password: document.getElementById('loginPassword').value
-        });
-        btn.disabled = false; btn.textContent = 'Giriş Yap';
-        if (res.error || !res.data.user) {
-          showAuth('E-posta veya şifre hatalı.');
-          return;
+        try {
+          var res = await sb.auth.signInWithPassword({
+            email: document.getElementById('loginEmail').value.trim(),
+            password: document.getElementById('loginPassword').value
+          });
+          if (res.error || !res.data || !res.data.user) {
+            showAuth('E-posta veya şifre hatalı.');
+            return;
+          }
+          state.user = res.data.user;
+          await loadAllData();
+        } catch (err) {
+          showAuth('Giriş yapılamadı. Lütfen tekrar deneyin.');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Giriş Yap';
         }
-        state.user = res.data.user;
-        await loadAllData();
       });
 
       document.getElementById('btnAccount').addEventListener('click', function () {
@@ -5916,7 +5993,16 @@
             }
           }
           if (d.adet && Number(d.adet) >= 1) document.getElementById('oAdet').value = String(Math.round(Number(d.adet)));
-          if (d.satis_tutari && Number(d.satis_tutari) > 0) document.getElementById('oSatis').value = String(d.satis_tutari);
+          if (d.satis_tutari && Number(d.satis_tutari) > 0) {
+            document.getElementById('oSatis').value = String(d.satis_tutari);
+          } else if (d.urun_id) {
+            var matchedProd = state.urunler.find(function (x) { return x.id === d.urun_id; });
+            if (matchedProd) {
+              var birimP = Number(matchedProd.satis) > 0 ? Number(matchedProd.satis) : (Number(matchedProd.onerilen_satis) || 0);
+              var parsedAdet = Math.max(1, Number(document.getElementById('oAdet').value) || 1);
+              document.getElementById('oSatis').value = String(birimP * parsedAdet);
+            }
+          }
           if (d.musteri_ad) document.getElementById('oMusteri').value = d.musteri_ad;
           if (d.telefon) document.getElementById('oTel').value = d.telefon;
           if (d.sehir_adres) document.getElementById('oAdres').value = d.sehir_adres;
@@ -5938,41 +6024,54 @@
         if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var btn = document.getElementById('btnSaveShopSettings');
         btn.disabled = true;
-        var nextCfg = Object.assign({}, state.config, {
-          whatsappTel: document.getElementById('cfgWhatsapp').value.trim(),
-          instagramHandle: (document.getElementById('cfgInstagram').value.trim() || 'asminlingerie').replace(/^@/, ''),
-          sabitKargoMusteri: Number(document.getElementById('cfgSabitKargo').value) || 110,
-          ibanAd: document.getElementById('cfgIbanAd').value.trim(),
-          ibanNo: document.getElementById('cfgIbanNo').value.trim(),
-          zapierWebhookUrl: document.getElementById('cfgZapierWebhook').value.trim()
-        });
-        if (nextCfg.zapierWebhookUrl && nextCfg.zapierWebhookUrl.indexOf('https://hooks.zapier.com/') !== 0) {
+        try {
+          var rawShip = document.getElementById('cfgSabitKargo').value;
+          var parsedShip = (rawShip !== '' && Number.isFinite(Number(rawShip))) ? Math.max(0, Number(rawShip)) : 110;
+          var nextCfg = Object.assign({}, state.config, {
+            whatsappTel: document.getElementById('cfgWhatsapp').value.trim(),
+            instagramHandle: (document.getElementById('cfgInstagram').value.trim() || 'asminlingerie').replace(/^@/, ''),
+            sabitKargoMusteri: parsedShip,
+            ibanAd: document.getElementById('cfgIbanAd').value.trim(),
+            ibanNo: document.getElementById('cfgIbanNo').value.trim(),
+            zapierWebhookUrl: document.getElementById('cfgZapierWebhook').value.trim()
+          });
+          if (nextCfg.zapierWebhookUrl && !/^https:\/\/hooks\.zapier\.com\/hooks\/catch\/\d+\/[A-Za-z0-9_-]+\/?$/.test(nextCfg.zapierWebhookUrl)) {
+            showToast('Webhook adresi geçerli bir https://hooks.zapier.com/hooks/catch/... adresi olmalıdır.');
+            return;
+          }
+          var res = await sb.from('app_settings').upsert({ key: 'config', value: nextCfg, updated_at: new Date().toISOString() });
+          if (res.error) showToast('Kaydedilemedi: ' + res.error.message);
+          else {
+            state.config = nextCfg;
+            renderProducts();
+            showToast('Mağaza ve vitrin ayarları güncellendi.');
+          }
+        } catch (err) {
+          showToast('Hata: ' + (err && err.message ? err.message : 'Kaydedilemedi'));
+        } finally {
           btn.disabled = false;
-          showToast('Webhook adresi https://hooks.zapier.com/ ile başlamalıdır.');
-          return;
-        }
-        var res = await sb.from('app_settings').upsert({ key: 'config', value: nextCfg, updated_at: new Date().toISOString() });
-        btn.disabled = false;
-        if (res.error) showToast('Kaydedilemedi: ' + res.error.message);
-        else {
-          state.config = nextCfg;
-          renderProducts();
-          showToast('Mağaza ve vitrin ayarları güncellendi.');
         }
       });
 
       document.getElementById('btnTestZapier').addEventListener('click', async function () {
+        if (!isAdmin()) { showToast('Yalnızca yönetici test edebilir.'); return; }
         if (!state.config.zapierWebhookUrl) {
           showToast('Önce Zapier Webhook URL girip "Ayarları Kaydet"e basın.');
           return;
         }
-        var r = await notifyOrderWebhook('test_ping', {
-          id: 'TEST-001', musteri_ad: 'Test Bildirim', urun_ad: 'Asmin Panel Bağlantı Testi',
-          beden: 'M', adet: 1, satis_tutari: 700, net_kar: 250, kargo_turu: 'Sabit Kargo', durum: 'Paket Hazır', notlar: 'Test mesajıdır'
-        });
-        if (r.ok && r.data && r.data.delivered) showToast('Zapier testi başarıyla ulaştı!');
-        else if (r.ok && r.data && r.data.skipped) showToast('Webhook URL kayıtlı değil.');
-        else showToast('Test hatası: ' + ((r.data && r.data.error) || 'Ulaşılamadı'));
+        var btn = document.getElementById('btnTestZapier');
+        btn.disabled = true;
+        try {
+          var r = await notifyOrderWebhook('test_ping', {
+            id: 'TEST-001', musteri_ad: 'Test Bildirim', urun_ad: 'Asmin Panel Bağlantı Testi',
+            beden: 'M', adet: 1, satis_tutari: 700, net_kar: 250, kargo_turu: 'Sabit Kargo', durum: 'Paket Hazır', notlar: 'Test mesajıdır'
+          });
+          if (r.ok && r.data && r.data.delivered) showToast('Zapier testi başarıyla ulaştı!');
+          else if (r.ok && r.data && r.data.skipped) showToast('Webhook URL kayıtlı değil.');
+          else showToast('Test hatası: ' + ((r.data && r.data.error) || 'Ulaşılamadı'));
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       document.getElementById('formPassword').addEventListener('submit', async function (e) {
@@ -5987,16 +6086,38 @@
         }
       });
 
-      document.getElementById('btnLogout').addEventListener('click', async function () {
-        document.getElementById('dlgAccount').close();
-        clearUrlCache();
-        await sb.auth.signOut();
+      function resetSensitiveClientState() {
         state.user = null;
         state.memberName = '';
         state.memberRole = 'viewer';
         state.urunler = [];
         state.siparisler = [];
         state.kasa = [];
+        state.config = Object.assign({}, DEFAULT_CONFIG);
+        state.checklist = {};
+        state.receiptQueue = [];
+        state.receiptItems = [];
+        state.dmImgDataUrl = '';
+        state.dmMsgInput = '';
+        state.dmResult = null;
+        state.studioRawDataUrl = '';
+        state.studioCaptionRes = null;
+        state.coachResult = null;
+        state.productGalleryDraft = [];
+        state.productRemovedPaths = [];
+        var cfgForm = document.getElementById('formShopSettings');
+        if (cfgForm) cfgForm.reset();
+        ['cfgWhatsapp', 'cfgInstagram', 'cfgSabitKargo', 'cfgIbanAd', 'cfgIbanNo', 'cfgZapierWebhook'].forEach(function (cid) {
+          var elc = document.getElementById(cid);
+          if (elc) elc.value = '';
+        });
+      }
+
+      document.getElementById('btnLogout').addEventListener('click', async function () {
+        document.getElementById('dlgAccount').close();
+        clearUrlCache();
+        try { await sb.auth.signOut(); } catch (e) {}
+        resetSensitiveClientState();
         showAuth('');
       });
 
@@ -6088,10 +6209,6 @@
             }
           }
           if (newPaths.length) await hydrateSignedUrls(newPaths);
-          if (state.productRemovedPaths && state.productRemovedPaths.length) {
-            try { await sb.storage.from(BUCKET).remove(state.productRemovedPaths); } catch (e1) {}
-            try { await sb.storage.from(PUBLIC_BUCKET).remove(state.productRemovedPaths); } catch (e2) {}
-          }
           var fotoPath = uploadedEntries.length ? uploadedEntries[0].foto_path : '';
           var vitrinFotoUrl = uploadedEntries.length ? uploadedEntries[0].vitrin_foto_url : '';
           var ekFotolar = uploadedEntries.length > 1 ? uploadedEntries.slice(1) : [];
@@ -6108,9 +6225,9 @@
             ad: document.getElementById('pAd').value.trim(),
             depo_notu: document.getElementById('pDepo').value.trim(),
             kategori: document.getElementById('pKategori').value,
-            alis: Number(document.getElementById('pAlis').value) || 0,
-            satis: Number(document.getElementById('pSatis').value) || 0,
-            onerilen_satis: existing ? existing.onerilen_satis : (Number(document.getElementById('pSatis').value) || 0),
+            alis: Math.max(0, Number(document.getElementById('pAlis').value) || 0),
+            satis: Math.max(0, Number(document.getElementById('pSatis').value) || 0),
+            onerilen_satis: existing ? existing.onerilen_satis : Math.max(0, Number(document.getElementById('pSatis').value) || 0),
             beden_tipi: bTip,
             bedenler: cleanSizes,
             paket_tipi: document.getElementById('pPaket').value,
@@ -6125,6 +6242,11 @@
           };
           var res = await sb.from('products').upsert(payload);
           if (res.error) throw res.error;
+          if (state.productRemovedPaths && state.productRemovedPaths.length) {
+            try { await sb.storage.from(BUCKET).remove(state.productRemovedPaths); } catch (e1) {}
+            try { await sb.storage.from(PUBLIC_BUCKET).remove(state.productRemovedPaths); } catch (e2) {}
+            state.productRemovedPaths = [];
+          }
           document.getElementById('dlgProduct').close();
           await loadAllData();
           showToast(existing ? 'Ürün güncellendi.' : 'Yeni ürün eklendi.');
@@ -6137,7 +6259,16 @@
 
       ['oUrun', 'oAdet', 'oSatis', 'oPaket', 'oKargoMaliyet', 'oKargoOdeyen'].forEach(function (fid) {
         document.getElementById(fid).addEventListener('change', function () {
-          if (fid === 'oUrun' || fid === 'oAdet') populateOrderSizes();
+          if (fid === 'oUrun') {
+            populateOrderSizes();
+          } else if (fid === 'oAdet') {
+            var uSel = state.urunler.find(function (x) { return x.id === document.getElementById('oUrun').value; });
+            if (uSel) {
+              var adetN = Math.max(1, Number(document.getElementById('oAdet').value) || 1);
+              var birimN = Number(uSel.satis) > 0 ? Number(uSel.satis) : (Number(uSel.onerilen_satis) || 0);
+              document.getElementById('oSatis').value = String(birimN * adetN);
+            }
+          }
           updateOrderProfitPreview();
         });
         document.getElementById(fid).addEventListener('input', updateOrderProfitPreview);
@@ -6156,15 +6287,19 @@
           var uId = document.getElementById('oUrun').value;
           var u = state.urunler.find(function (x) { return x.id === uId; });
           var beden = document.getElementById('oBeden').value;
-          var adet = Math.max(1, Number(document.getElementById('oAdet').value) || 1);
-          var satis = Number(document.getElementById('oSatis').value) || 0;
+          var adet = Math.max(1, Math.round(Number(document.getElementById('oAdet').value) || 1));
+          if (u && u.bedenler && beden && Number(u.bedenler[beden] || 0) < adet) {
+            showToast('Yetersiz stok! ' + beden + ' bedeninde mevcut: ' + (Number(u.bedenler[beden]) || 0));
+            return;
+          }
+          var satis = Math.max(0, Number(document.getElementById('oSatis').value) || 0);
           var alisT = u ? (Number(u.alis) || 0) * adet : 0;
           var pTip = document.getElementById('oPaket').value;
           var pMal = paketMaliyeti(pTip);
-          var kMal = Number(document.getElementById('oKargoMaliyet').value) || 0;
+          var kMal = Math.max(0, Number(document.getElementById('oKargoMaliyet').value) || 0);
           var kOde = document.getElementById('oKargoOdeyen').value;
           var net = satis - alisT - pMal - (kOde === 'biz' ? kMal : 0);
-          var sipId = 'SIP-' + String(Date.now()).slice(-6);
+          var sipId = makeUniqueId('SIP');
           var nowIso = new Date().toISOString();
 
           var oRes = await sb.from('orders').insert({
@@ -6180,19 +6315,22 @@
           });
           if (oRes.error) throw oRes.error;
 
+          var partialWarnings = [];
           if (u && u.bedenler) {
             var newB = Object.assign({}, u.bedenler);
             newB[beden] = Math.max(0, (Number(newB[beden]) || 0) - adet);
-            await sb.from('products').update({ bedenler: newB, updated_at: nowIso }).eq('id', u.id);
+            var stRes = await sb.from('products').update({ bedenler: newB, updated_at: nowIso }).eq('id', u.id);
+            if (stRes.error) partialWarnings.push('stok düşümü başarısız');
           }
 
-          await sb.from('ledger_entries').insert({
-            id: 'KSA-' + String(Date.now()).slice(-6),
+          var lRes = await sb.from('ledger_entries').insert({
+            id: makeUniqueId('KSA'),
             tarih: nowIso, tip: 'gelir',
             kanal: document.getElementById('oOdeme').value,
             tutar: satis, aciklama: 'Sipariş: ' + (u ? u.ad : '') + ' (' + adet + ' ad, ' + beden + ')',
             ilgili_id: sipId
           });
+          if (lRes.error) partialWarnings.push('kasa kaydı eklenemedi');
 
           notifyOrderWebhook('new_order', {
             id: sipId, tarih: nowIso,
@@ -6207,7 +6345,7 @@
           document.getElementById('formOrder').reset();
           document.getElementById('dlgOrder').close();
           await loadAllData();
-          showToast('Sipariş kaydedildi! Net kâr: ' + fmtTL(net));
+          showToast(partialWarnings.length ? ('Sipariş kaydedildi (Uyarı: ' + partialWarnings.join(', ') + ')') : ('Sipariş kaydedildi! Net kâr: ' + fmtTL(net)));
         } catch (err) {
           showToast('Hata: ' + (err && err.message ? err.message : 'Kaydedilemedi'));
         } finally {
@@ -6220,41 +6358,62 @@
         if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var btn = document.getElementById('btnSaveLedger');
         btn.disabled = true;
-        var editId = document.getElementById('kId').value.trim();
-        var dtVal = document.getElementById('kTarih').value;
-        var tarihIso = dtVal ? new Date(dtVal).toISOString() : new Date().toISOString();
-        var payload = {
-          tarih: tarihIso,
-          tip: document.getElementById('kTip').value,
-          kanal: document.getElementById('kKanal').value,
-          tutar: Number(document.getElementById('kTutar').value) || 0,
-          aciklama: document.getElementById('kAciklama').value.trim()
-        };
-        var res = editId
-          ? await sb.from('ledger_entries').update(payload).eq('id', editId)
-          : await sb.from('ledger_entries').insert(Object.assign({ id: 'KSA-' + String(Date.now()).slice(-6), ilgili_id: '' }, payload));
-        btn.disabled = false;
-        if (res.error) showToast('Hata: ' + res.error.message);
-        else {
-          document.getElementById('formLedger').reset();
-          document.getElementById('kId').value = '';
-          document.getElementById('dlgLedger').close();
-          await loadAllData();
-          showToast(editId ? 'Kasa hareketi güncellendi, toplamlar yenilendi.' : 'Kasa hareketi eklendi.');
+        try {
+          var editId = document.getElementById('kId').value.trim();
+          var dtVal = document.getElementById('kTarih').value;
+          var tarihIso = dtVal ? new Date(dtVal).toISOString() : new Date().toISOString();
+          var payload = {
+            tarih: tarihIso,
+            tip: document.getElementById('kTip').value,
+            kanal: document.getElementById('kKanal').value,
+            tutar: Math.max(0, Number(document.getElementById('kTutar').value) || 0),
+            aciklama: document.getElementById('kAciklama').value.trim()
+          };
+          var res = editId
+            ? await sb.from('ledger_entries').update(payload).eq('id', editId)
+            : await sb.from('ledger_entries').insert(Object.assign({ id: makeUniqueId('KSA'), ilgili_id: '' }, payload));
+          if (res.error) showToast('Hata: ' + res.error.message);
+          else {
+            document.getElementById('formLedger').reset();
+            document.getElementById('kId').value = '';
+            document.getElementById('dlgLedger').close();
+            await loadAllData();
+            showToast(editId ? 'Kasa hareketi güncellendi, toplamlar yenilendi.' : 'Kasa hareketi eklendi.');
+          }
+        } catch (err) {
+          showToast('Hata: ' + (err && err.message ? err.message : 'Kaydedilemedi'));
+        } finally {
+          btn.disabled = false;
         }
       });
 
-      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
         navigator.serviceWorker.register('./sw.js').catch(function () {});
       }
 
+      sb.auth.onAuthStateChange(function (event, session) {
+        if (event === 'SIGNED_OUT') {
+          resetSensitiveClientState();
+          showAuth('');
+        } else if (session && session.user && event === 'TOKEN_REFRESHED') {
+          state.user = session.user;
+        }
+      });
+
       sb.auth.getSession().then(function (res) {
+        if (res.error) {
+          sb.auth.signOut({ scope: 'local' }).catch(function () {});
+          showAuth('');
+          return;
+        }
         if (res.data && res.data.session && res.data.session.user) {
           state.user = res.data.session.user;
           loadAllData();
         } else {
           showAuth('');
         }
+      }).catch(function () {
+        showAuth('');
       });
     })();
   </script>
