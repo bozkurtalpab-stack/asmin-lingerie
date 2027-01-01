@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#FAF6F2" />
-  <meta name="description" content="Asmin Lingerie canlı ürün kataloğu. %100 gizli paketleme, İzmir Buca elden teslim ve Türkiye geneli indirimli sabit kargo." />
+  <meta name="description" content="Asmin Lingerie canlı ürün kataloğu. %100 gizli paketleme ve Türkiye geneli indirimli sabit kargo." />
   <link rel="icon" type="image/png" href="./assets/asmin_rozet_yuvarlak.png" />
   <link rel="apple-touch-icon" href="./assets/asmin_rozet_yuvarlak.png" />
   <title>Asmin Lingerie | Canlı Katalog</title>
@@ -260,6 +260,45 @@
       object-fit: cover;
       display: block;
     }
+    .gal-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(107, 29, 58, 0.18);
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--primary);
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .gal-nav.prev { left: 6px; }
+    .gal-nav.next { right: 6px; }
+    .gal-dots {
+      position: absolute;
+      bottom: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 4px;
+      padding: 3px 6px;
+      border-radius: 999px;
+      background: rgba(35, 25, 29, 0.45);
+    }
+    .gal-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.55);
+    }
+    .gal-dot.active { background: #fff; }
     .media-placeholder {
       display: flex;
       flex-direction: column;
@@ -467,7 +506,8 @@
 <body>
   <header class="topbar">
     <div class="topbar-in">
-      <a class="brand-link" href="./vitrin.html" aria-label="Asmin Lingerie Katalog">
+      <a class="brand-link" href="./vitrin.html" aria-label="Asmin Lingerie Katalog" style="display:flex;align-items:center;gap:8px;">
+        <img src="./assets/asmin_marka_rozet.png" alt="" style="width:42px;height:42px;object-fit:contain;border-radius:999px;" />
         <img class="brand-logo" src="./assets/asmin_logo_koyu.png" alt="Asmin Lingerie" />
       </a>
       <div style="display:flex;gap:8px;align-items:center;">
@@ -482,7 +522,7 @@
       <p id="heroNote">%100 gizli paketleme ile dışarıdan içeriği belli olmadan gönderilir. Bedeninizi seçip tek tıkla sipariş mesajı oluşturabilirsiniz.</p>
       <div class="trust-strip">
         <span class="trust-pill">🔒 %100 Gizli Paket</span>
-        <span class="trust-pill">📍 İzmir Buca Elden Teslim</span>
+        <span class="trust-pill">🎁 Özel Hediye Paketi</span>
         <span id="shipPill" class="trust-pill">🚚 İndirimli Sabit Kargo</span>
       </div>
     </section>
@@ -500,7 +540,7 @@
     <div id="catalogGrid" class="grid"></div>
 
     <footer class="footer">
-      <div id="footerLine">Asmin Lingerie • İzmir / Buca</div>
+      <div id="footerLine">Asmin Lingerie • %100 Gizli Paketleme</div>
       <div>
         <a id="footerIgLink" href="https://instagram.com/asminlingerie" target="_blank" rel="noopener noreferrer">Instagram'da Takip Et</a>
       </div>
@@ -562,12 +602,41 @@
           instagram_handle: 'asminlingerie',
           whatsapp_tel: '',
           sabit_kargo_musteri: 110,
-          kargo_notu: '%100 Gizli Paketleme • İzmir Buca Elden Teslim • Türkiye Geneli İndirimli Sabit Kargo'
+          kargo_notu: '%100 Gizli Paketleme • Türkiye Geneli İndirimli Sabit Kargo'
         },
         activeCat: 'Tümü',
         search: '',
-        selectedSize: {}
+        selectedSize: {},
+        activePhotoIdx: {}
       };
+
+      function sizeSortRank(rawKey) {
+        var k = String(rawKey || '').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+        var compact = k.replace(/\s*[-–/]\s*/g, '-');
+        var letterMap = {
+          'xxs': 10, 'xs': 20, 's': 30, 's-m': 35, 'm': 40, 'm-l': 45,
+          'l': 50, 'l-xl': 55, 'xl': 60, 'xl-xxl': 65, 'xl-2xl': 65,
+          'xxl': 70, '2xl': 70, '2xl-3xl': 75, '3xl': 80, '4xl': 90, '5xl': 100, '6xl': 110
+        };
+        if (letterMap[compact] !== undefined) return letterMap[compact];
+        var bra = compact.match(/^(\d{2,3})\s*([a-f])$/i);
+        if (bra) return 2000 + (parseInt(bra[1], 10) * 10) + (bra[2].toLowerCase().charCodeAt(0) - 97);
+        if (/^\d+$/.test(compact)) return 3000 + parseInt(compact, 10);
+        var ageRange = compact.match(/^(\d{1,2})-(\d{1,2})/);
+        if (ageRange) return 4000 + (parseInt(ageRange[1], 10) * 10) + parseInt(ageRange[2], 10);
+        var ageSingle = compact.match(/^(\d{1,2})\s*yaş/);
+        if (ageSingle) return 4000 + (parseInt(ageSingle[1], 10) * 10);
+        if (compact === 'standart' || compact === 'tek beden') return 9000;
+        return 10000;
+      }
+
+      function sortSizeKeys(keys) {
+        return (Array.isArray(keys) ? keys.slice() : []).sort(function (a, b) {
+          var ra = sizeSortRank(a), rb = sizeSortRank(b);
+          if (ra !== rb) return ra - rb;
+          return String(a).localeCompare(String(b), 'tr-TR');
+        });
+      }
 
       function el(tag, attrs, children) {
         var n = document.createElement(tag);
@@ -652,7 +721,7 @@
           '• Ürün: ' + p.ad + ' (' + p.kod + ')\n' +
           '• Seçili Beden: ' + size + '\n' +
           '• Fiyat: ' + fmtTL(p.display_price) + '\n' +
-          '(%100 gizli kargo / Buca elden teslim bilgi alabilir miyim?)'
+          '(%100 gizli kargo ve gönderim süresi hakkında bilgi alabilir miyim?)'
         );
       }
 
@@ -704,19 +773,50 @@
 
         clearAndAppend(grid, list.map(function (p) {
           var sizesObj = p.available_sizes || {};
-          var sizeKeys = Object.keys(sizesObj);
+          var sizeKeys = sortSizeKeys(Object.keys(sizesObj));
           if (!state.selectedSize[p.id] || !sizesObj[state.selectedSize[p.id]]) {
-            state.selectedSize[p.id] = sizeKeys[0] || 'Tek Beden';
+            state.selectedSize[p.id] = sizeKeys[0] || 'Standart';
           }
           var totalLeft = sizeKeys.reduce(function (acc, k) { return acc + (Number(sizesObj[k]) || 0); }, 0);
           var chosen = state.selectedSize[p.id];
 
-          var mediaContent = p.vitrin_foto_url
-            ? el('img', { src: p.vitrin_foto_url, alt: p.ad, loading: 'lazy' })
+          var photos = Array.isArray(p.vitrin_fotolar) && p.vitrin_fotolar.length
+            ? p.vitrin_fotolar.filter(Boolean)
+            : (p.vitrin_foto_url ? [p.vitrin_foto_url] : []);
+          var pIdx = Number(state.activePhotoIdx[p.id]) || 0;
+          if (pIdx >= photos.length || pIdx < 0) pIdx = 0;
+
+          var mediaContent = photos.length
+            ? el('img', { src: photos[pIdx], alt: p.ad, loading: 'lazy' })
             : el('div', { className: 'media-placeholder' }, [
-                el('img', { src: './assets/asmin_rozet_yuvarlak.png', alt: '' }),
+                el('img', { src: './assets/asmin_marka_rozet.png', alt: '' }),
                 el('span', { text: 'Fotoğraf için DM\'den isteyebilirsiniz' })
               ]);
+
+          var mediaChildren = [mediaContent];
+          if (photos.length > 1) {
+            mediaChildren.push(el('button', {
+              type: 'button', className: 'gal-nav prev', text: '‹', 'aria-label': 'Önceki fotoğraf',
+              onclick: function (ev) {
+                ev.stopPropagation();
+                state.activePhotoIdx[p.id] = (pIdx - 1 + photos.length) % photos.length;
+                renderCatalog();
+              }
+            }));
+            mediaChildren.push(el('button', {
+              type: 'button', className: 'gal-nav next', text: '›', 'aria-label': 'Sonraki fotoğraf',
+              onclick: function (ev) {
+                ev.stopPropagation();
+                state.activePhotoIdx[p.id] = (pIdx + 1) % photos.length;
+                renderCatalog();
+              }
+            }));
+            mediaChildren.push(el('div', { className: 'gal-dots' }, photos.map(function (_, di) {
+              return el('span', { className: 'gal-dot' + (di === pIdx ? ' active' : '') });
+            })));
+          }
+          mediaChildren.push(el('span', { className: 'code-tag', text: p.kod || 'ASMIN' }));
+          if (totalLeft <= 2) mediaChildren.push(el('span', { className: 'low-tag', text: 'Son ' + totalLeft + '!' }));
 
           var sizePills = sizeKeys.map(function (sz) {
             var count = Number(sizesObj[sz]) || 0;
@@ -762,11 +862,7 @@
           }
 
           return el('article', { className: 'prod-card' }, [
-            el('div', { className: 'media-box' }, [
-              mediaContent,
-              el('span', { className: 'code-tag', text: p.kod || 'ASMIN' }),
-              totalLeft <= 2 ? el('span', { className: 'low-tag', text: 'Son ' + totalLeft + '!' }) : null
-            ]),
+            el('div', { className: 'media-box' }, mediaChildren),
             el('div', { className: 'card-body' }, [
               el('div', { className: 'cat-lbl', text: p.kategori || 'Butik' }),
               el('h3', { className: 'prod-title', text: p.ad }),

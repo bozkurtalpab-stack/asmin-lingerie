@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS public.products (
   etiket text NOT NULL DEFAULT '',
   uyari text NOT NULL DEFAULT '',
   foto_path text NOT NULL DEFAULT '',
+  ek_fotolar jsonb NOT NULL DEFAULT '[]'::jsonb,
   vitrin_acik boolean NOT NULL DEFAULT true,
   vitrin_foto_url text NOT NULL DEFAULT '',
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -96,7 +97,8 @@ RETURNS TABLE (
   kategori text,
   display_price numeric,
   available_sizes jsonb,
-  vitrin_foto_url text
+  vitrin_foto_url text,
+  vitrin_fotolar jsonb
 )
 LANGUAGE sql
 SECURITY DEFINER
@@ -111,6 +113,19 @@ AS $$
       p.kategori,
       CASE WHEN COALESCE(p.satis, 0) > 0 THEN p.satis ELSE p.onerilen_satis END AS display_price,
       p.vitrin_foto_url,
+      (
+        SELECT COALESCE(jsonb_agg(u ORDER BY ord), '[]'::jsonb)
+        FROM (
+          SELECT p.vitrin_foto_url AS u, 0 AS ord
+          WHERE COALESCE(trim(p.vitrin_foto_url), '') <> ''
+          UNION ALL
+          SELECT elem->>'vitrin_foto_url' AS u, (idx)::int AS ord
+          FROM jsonb_array_elements(COALESCE(p.ek_fotolar, '[]'::jsonb)) WITH ORDINALITY AS t(elem, idx)
+          WHERE jsonb_typeof(elem) = 'object'
+            AND COALESCE(trim(elem->>'vitrin_foto_url'), '') <> ''
+            AND (elem->>'vitrin_foto_url') IS DISTINCT FROM p.vitrin_foto_url
+        ) sub
+      ) AS vitrin_fotolar,
       (
         SELECT COALESCE(jsonb_object_agg(kv.key, (kv.value::text)::int), '{}'::jsonb)
         FROM jsonb_each(COALESCE(p.bedenler, '{}'::jsonb)) AS kv(key, value)
@@ -127,7 +142,7 @@ AS $$
     WHERE p.vitrin_acik = true
       AND GREATEST(COALESCE(p.satis, 0), COALESCE(p.onerilen_satis, 0)) > 0
   )
-  SELECT e.id, e.kod, e.ad, e.kategori, e.display_price, e.available_sizes, e.vitrin_foto_url
+  SELECT e.id, e.kod, e.ad, e.kategori, e.display_price, e.available_sizes, e.vitrin_foto_url, e.vitrin_fotolar
   FROM expanded e
   WHERE e.total_stock > 0
   ORDER BY e.kategori, e.id;
@@ -147,7 +162,7 @@ AS $$
         'instagram_handle', COALESCE(NULLIF(trim(value->>'instagramHandle'), ''), 'asminlingerie'),
         'whatsapp_tel', COALESCE(trim(value->>'whatsappTel'), ''),
         'sabit_kargo_musteri', COALESCE((value->>'sabitKargoMusteri')::numeric, 110),
-        'kargo_notu', '%100 Gizli Paketleme • İzmir Buca Elden Teslim • Türkiye Geneli İndirimli Sabit Kargo'
+        'kargo_notu', '%100 Gizli Paketleme • Türkiye Geneli İndirimli Sabit Kargo'
       )
       FROM public.app_settings
       WHERE key = 'config'
@@ -157,7 +172,7 @@ AS $$
       'instagram_handle', 'asminlingerie',
       'whatsapp_tel', '',
       'sabit_kargo_musteri', 110,
-      'kargo_notu', '%100 Gizli Paketleme • İzmir Buca Elden Teslim • Türkiye Geneli İndirimli Sabit Kargo'
+      'kargo_notu', '%100 Gizli Paketleme • Türkiye Geneli İndirimli Sabit Kargo'
     )
   );
 $$;

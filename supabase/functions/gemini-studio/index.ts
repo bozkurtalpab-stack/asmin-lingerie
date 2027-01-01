@@ -42,8 +42,10 @@ function sanitizeBrandText(input: unknown): string {
 function sanitizeHashtags(input: unknown): string {
   let raw = sanitizeBrandText(input);
   raw = raw.replace(/#victoria[a-z0-9_]*/gi, "");
-  raw = raw.replace(/#izmiricieldenleslim/gi, "#izmireldenteslim");
-  raw = raw.replace(/#eldenleslim/gi, "#eldenteslim");
+  raw = raw.replace(/#izmiricieldenleslim/gi, "");
+  raw = raw.replace(/#izmireldenteslim/gi, "");
+  raw = raw.replace(/#eldenleslim/gi, "");
+  raw = raw.replace(/#eldenteslim/gi, "");
   const tags = raw
     .split(/\s+/)
     .map((t) => t.trim())
@@ -200,8 +202,12 @@ const VALID_SCENES = new Set(["manken", "flatlay", "kutu", "oda"]);
 const VALID_LOGOS = new Set(["koyu", "acik", "rozet"]);
 const VALID_SIZE_TYPES = new Set([
   "S-M-L-XL",
+  "S-5XL",
+  "S-M..XL-XXL",
+  "XL-5XL",
   "75B-95B",
-  "Tek Beden",
+  "4-14 Yaş",
+  "Standart",
   "XL-2XL-3XL",
   "4-12 Yaş",
   "S-M",
@@ -210,8 +216,8 @@ const VALID_SIZE_TYPES = new Set([
 
 function defaultSizeTypeForCategory(cat: string): string {
   if (cat === "Sütyen Takımları") return "75B-95B";
-  if (cat === "Çocuk Pijama") return "4-12 Yaş";
-  if (cat === "Külot") return "Tek Beden";
+  if (cat === "Çocuk Pijama") return "4-14 Yaş";
+  if (cat === "Külot") return "Standart";
   return "S-M-L-XL";
 }
 
@@ -353,6 +359,13 @@ Deno.serve(async (req: Request) => {
     const price = String(body.price || "").slice(0, 40);
     const sizes = String(body.sizes || "").slice(0, 120);
     const extraNote = String(body.extraNote || "").slice(0, 300);
+    const customCatsRaw = Array.isArray(body.categories) ? body.categories : [];
+    const allowedCats = new Set<string>(VALID_CATEGORIES);
+    for (const c of customCatsRaw.slice(0, 30)) {
+      const cleaned = sanitizeBrandText(c).slice(0, 60);
+      if (cleaned) allowedCats.add(cleaned);
+    }
+    const catListText = Array.from(allowedCats).map((c) => `'${c}'`).join(", ");
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
     const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
 
@@ -365,14 +378,14 @@ Deno.serve(async (req: Request) => {
       "Kurallar:",
       "- Asla üçüncü taraf marka adı (ör. Victoria, Victoria's Secret vb.) yazma.",
       "- Şık, zarif, güven veren ve abartısız bir Türkçe butik dili kullan.",
-      "- '%100 gizli paketleme (dışarıdan içeriği belli olmaz)', 'İzmir/Buca elden teslim' ve 'indirimli sabit kargo' güven unsurlarından doğal şekilde bahset.",
+      "- '%100 gizli paketleme (dışarıdan içeriği belli olmaz)' ve 'Türkiye geneli indirimli sabit kargo' güven unsurlarından doğal şekilde bahset (asla elden teslim yazma).",
       "- DM satış cevabı mutlaka müşteriye geri dönen kısa bir soru (beden/ayırma) ile bitsin.",
       `Ürün: ${productName || "Görseldeki ürün"}`,
       `Kategori: ${category || "Kadın giyim / iç giyim"}`,
       `Fiyat: ${price ? price + " TL" : "Belirtilmedi"}`,
       `Mevcut bedenler: ${sizes || "Stoktan sorunuz"}`,
       extraNote ? `Ek not: ${extraNote}` : "",
-      'Sadece şu JSON şemasıyla yanıt ver: {"instagramCaption":"...","reelsHook":"...","dmReply":"...","hashtags":"#asminlingerie #buca #izmireldenteslim ..."}',
+      'Sadece şu JSON şemasıyla yanıt ver: {"instagramCaption":"...","reelsHook":"...","dmReply":"...","hashtags":"#asminlingerie #gizlikargo #icgiyim #pijamatakimi ..."}',
     ]
       .filter(Boolean)
       .join("\n");
@@ -395,7 +408,7 @@ Deno.serve(async (req: Request) => {
         instagramCaption: sanitizeBrandText(parsed.instagramCaption || parsed.rawFallback || ""),
         reelsHook: sanitizeBrandText(parsed.reelsHook || ""),
         dmReply: sanitizeBrandText(parsed.dmReply || ""),
-        hashtags: sanitizeHashtags(parsed.hashtags || "#asminlingerie #buca #izmireldenteslim"),
+        hashtags: sanitizeHashtags(parsed.hashtags || "#asminlingerie #gizlikargo #icgiyim #pijamatakimi"),
         modelUsed: r.modelUsed,
       },
       origin
@@ -553,6 +566,13 @@ Deno.serve(async (req: Request) => {
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
     const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
     const extraNote = String(body.extraNote || "").slice(0, 300);
+    const customCatsRaw = Array.isArray(body.categories) ? body.categories : [];
+    const allowedCats = new Set<string>(VALID_CATEGORIES);
+    for (const c of customCatsRaw.slice(0, 30)) {
+      const cleaned = sanitizeBrandText(c).slice(0, 60);
+      if (cleaned) allowedCats.add(cleaned);
+    }
+    const catListText = Array.from(allowedCats).map((c) => `'${c}'`).join(", ");
 
     if (!imageBase64) {
       return jsonResp(400, { error: "Lütfen bir toptancı fişi veya fatura fotoğrafı yükleyin." }, origin);
@@ -568,9 +588,9 @@ Deno.serve(async (req: Request) => {
       "- Tescilli üçüncü taraf marka adlarını (özellikle Victoria, Victoria's Secret) cleanName içine yazma; yerine sade Türkçe ürün tanımı kullan.",
       "ÖNEMLİ KURALLAR:",
       "- Satırdaki Miktar (adet) ve Birim Fiyatı doğru oku. Eğer sadece Toplam Tutar okunabiliyorsa unitCost = toplam / adet olarak hesapla.",
-      "- Kategori sadece şu 7 değerden biri olmalı: 'Fantezi', 'Sütyen Takımları', 'Kadın Pijama', 'Çocuk Pijama', 'Setler', 'Külot', 'Mayokini'.",
+      `- Kategori sadece şu değerlerden biri olmalı: ${catListText}.`,
       "- paketTipi: pijama/kalın set için 'buyuk_kutu', sütyen/fantezi/elbise için 'kucuk_kutu', külot/tanga için 'opak_poset'.",
-      "- bedenTipi: fişteki ipucuna göre (S-M-L-XL, 75-85, battal/2XL, çocuk yaş, tek beden) sadece şu 7 değerden birini seç: 'S-M-L-XL', '75B-95B', 'Tek Beden', 'XL-2XL-3XL', '4-12 Yaş', 'S-M', 'L-XL'. İpucu yoksa Sütyen Takımları -> '75B-95B', Çocuk Pijama -> '4-12 Yaş', Külot -> 'Tek Beden', diğerleri -> 'S-M-L-XL'.",
+      "- bedenTipi: fişteki ipucuna göre sadece şu değerlerden birini seç: 'S-M-L-XL', 'S-5XL', 'S-M..XL-XXL', 'XL-5XL', '75B-95B', '4-14 Yaş', 'Standart'. İpucu yoksa Sütyen Takımları -> '75B-95B', Çocuk Pijama -> '4-14 Yaş', Külot -> 'Standart', diğerleri -> 'S-M-L-XL'.",
       "- suggestedPrice: TL cinsinden 50 TL'nin katına yukarı yuvarla, en az max(unitCost * 2.1, unitCost + 150) olsun.",
       extraNote ? `Kullanıcı notu: ${extraNote}` : "",
       "Sadece şu JSON şemasıyla yanıt ver:",
@@ -598,7 +618,7 @@ Deno.serve(async (req: Request) => {
       const cost = Math.max(0, Math.round((Number(obj.unitCost) || 0) * 100) / 100);
       const minSuggested = roundTo50(Math.max(cost * 2.1, cost + 150));
       const modelSuggested = roundTo50(Number(obj.suggestedPrice) || 0);
-      const cat = VALID_CATEGORIES.has(String(obj.category || "")) ? String(obj.category) : "Fantezi";
+      const cat = allowedCats.has(String(obj.category || "")) ? String(obj.category) : (Array.from(allowedCats)[0] || "Fantezi");
       const pack = VALID_PACK.has(String(obj.paketTipi || ""))
         ? String(obj.paketTipi)
         : (cat.includes("Pijama") ? "buyuk_kutu" : (cat === "Külot" ? "opak_poset" : "kucuk_kutu"));
@@ -662,7 +682,7 @@ Deno.serve(async (req: Request) => {
       "- Fiyat ve beden bilgisini SADECE aşağıdaki güncel stok listesinden al; listede olmayan fiyat veya beden uydurma.",
       "- Eğer müşteri mesajı bir ekran görüntüsündeyse önce son soruyu/ilgiyi oku; kişisel isim/telefonu gereksiz tekrarlama.",
       "- Asla üçüncü taraf marka adı (Victoria, Victoria's Secret vb.) yazma.",
-      "- '%100 gizli paketleme', 'İzmir Buca elden teslim' ve 'indirimli sabit kargo' güven unsurlarından doğal şekilde bahset.",
+      "- '%100 gizli paketleme' ve 'Türkiye geneli indirimli sabit kargo' güven unsurlarından doğal şekilde bahset (asla elden teslim yazma).",
       "- primaryReply ve shortReply mutlaka nazik bir kapanış/beden/ayırma sorusu ile bitsin.",
       customerMessage ? `Müşteri mesajı: ${customerMessage}` : "Müşteri mesajı ekteki ekran görüntüsündedir.",
       `Güncel stokta olan ürünler (JSON): ${catalogText}`,

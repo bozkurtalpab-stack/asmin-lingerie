@@ -329,6 +329,17 @@
       padding: 4px;
     }
     .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .prod-thumb { position: relative; }
+    .thumb-count { position: absolute; right: 4px; bottom: 4px; background: rgba(35,25,29,0.78); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 6px; line-height: 1.2; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-bottom: 8px; }
+    .gallery-card { position: relative; border: 1.5px solid var(--border); border-radius: 11px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+    .gallery-card.cover { border-color: var(--primary); }
+    .gallery-card img { width: 100%; aspect-ratio: 4/5; object-fit: cover; display: block; background: #FAF6F2; }
+    .gallery-actions { display: flex; gap: 3px; padding: 4px; background: var(--bg); }
+    .gallery-actions button { flex: 1; min-height: 26px; font-size: 10.5px; padding: 2px 4px; border-radius: 7px; }
+    .cat-mgr-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+    .ledger-actions { display: flex; gap: 4px; margin-top: 4px; justify-content: flex-end; }
+    .ledger-actions button { min-height: 26px; padding: 2px 8px; font-size: 11px; border-radius: 7px; }
     .prod-info { flex: 1; min-width: 0; }
     .prod-title { font-size: 15px; font-weight: 700; margin: 0 0 3px; line-height: 1.25; }
     .prod-meta { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
@@ -656,8 +667,9 @@
             <a class="btn btn-sm btn-primary" href="./vitrin.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Vitrini Aç</a>
           </div>
         </div>
-        <div class="search-row">
-          <input id="searchInput" type="search" placeholder="Ürün, kod veya depo adı ara..." enterkeyhint="search" autocapitalize="none" />
+        <div class="search-row" style="flex-wrap:wrap;">
+          <input id="searchInput" type="search" placeholder="Ürün, kod veya depo adı ara..." enterkeyhint="search" autocapitalize="none" style="flex:1 1 180px;" />
+          <button id="btnCategories" class="btn btn-sm btn-soft" type="button" style="min-height:44px;">🏷️ Kategoriler</button>
           <button id="btnScanReceipt" class="btn btn-soft" type="button">📸 Fiş</button>
           <button id="btnNewProduct" class="btn btn-primary" type="button">+ Ürün</button>
         </div>
@@ -790,25 +802,25 @@
             <label for="pBedenTipi">Beden Tipi</label>
             <select id="pBedenTipi">
               <option value="S-M-L-XL">S / M / L / XL</option>
+              <option value="S-5XL">S / M / L / XL / XXL / 3XL / 4XL / 5XL</option>
+              <option value="S-M..XL-XXL">S-M / M-L / L-XL / XL-XXL</option>
+              <option value="XL-5XL">XL / XXL / 3XL / 4XL / 5XL</option>
               <option value="75B-95B">75B / 80B / 85B / 90B / 95B</option>
-              <option value="Tek Beden">Tek Beden</option>
-              <option value="XL-2XL-3XL">XL / 2XL / 3XL</option>
-              <option value="4-12 Yaş">4-6 / 6-8 / 8-10 / 10-12 Yaş</option>
-              <option value="S-M">S / M</option>
-              <option value="L-XL">L / XL</option>
+              <option value="4-14 Yaş">4-5 / 5-6 / ... / 13-14 Yaş</option>
+              <option value="Standart">Standart</option>
             </select>
           </div>
           <div class="field">
             <label for="pKanal">Kanal</label>
             <select id="pKanal">
               <option>Instagram + WhatsApp</option>
-              <option>WhatsApp + Elden</option>
+              <option>Yalnızca WhatsApp</option>
             </select>
           </div>
           <div id="pProfitPreview" class="field full"></div>
           <div id="pBedenlerWrap" class="field full"></div>
           <div class="field full">
-            <label>Ürün Fotoğrafı (özel şifreli depoya yüklenir)</label>
+            <label>Ürün Fotoğrafları (Çoklu Galeri • İlki kapak olur)</label>
             <div id="pFotoWrap"></div>
           </div>
           <div class="field full">
@@ -870,10 +882,9 @@
             </select>
           </div>
           <div class="field">
-            <label for="oKargoTuru">Teslimat / Kargo</label>
+            <label for="oKargoTuru">Kargo Firması</label>
             <select id="oKargoTuru">
               <option value="DHL / Geliver İndirimli">DHL / Geliver İndirimli</option>
-              <option value="Elden / Buca İçi">Elden / Buca İçi (0 TL)</option>
               <option value="Kargonomi / Basit Kargo">Kargonomi / Basit Kargo</option>
             </select>
           </div>
@@ -917,11 +928,12 @@
   <!-- MODAL: KASA HAREKETİ -->
   <dialog id="dlgLedger" class="sheet">
     <div class="sheet-head">
-      <h3 class="sheet-title">Kasa Hareketi Ekle</h3>
+      <h3 id="dlgLedgerTitle" class="sheet-title">Kasa Hareketi Ekle</h3>
       <button class="btn btn-sm" type="button" data-close="dlgLedger">Kapat</button>
     </div>
     <div class="sheet-body">
       <form id="formLedger">
+        <input type="hidden" id="kId" />
         <div class="field">
           <label for="kTip">İşlem Türü</label>
           <select id="kTip">
@@ -946,6 +958,10 @@
             <label for="kTutar">Tutar (TL)</label>
             <input id="kTutar" type="number" step="0.01" inputmode="decimal" required />
           </div>
+          <div class="field full">
+            <label for="kTarih">Tarih &amp; Saat</label>
+            <input id="kTarih" type="datetime-local" />
+          </div>
         </div>
         <div class="field">
           <label for="kAciklama">Açıklama</label>
@@ -954,6 +970,15 @@
         <button id="btnSaveLedger" class="btn btn-primary btn-block" type="submit">Kaydet</button>
       </form>
     </div>
+  </dialog>
+
+  <!-- MODAL: KATEGORİ YÖNETİMİ -->
+  <dialog id="dlgCategories" class="sheet">
+    <div class="sheet-head">
+      <h3 class="sheet-title">🏷️ Kategori Yönetimi</h3>
+      <button class="btn btn-sm" type="button" data-close="dlgCategories">Kapat</button>
+    </div>
+    <div class="sheet-body" id="categoriesBody"></div>
   </dialog>
 
   <!-- MODAL: HESAP & ŞİFRE DEĞİŞTİR -->
@@ -1088,14 +1113,18 @@
         pendingPhotoKb: 0,
         productPhotoRemoved: false,
         productDraftSizes: {},
+        productGalleryDraft: [],
+        productRemovedPaths: [],
         productDeleteConfirm: false,
         productDeleting: false,
+        ledgerDeleteConfirmId: '',
         studioProductId: '',
         studioStyle: 'manken',
         studioCat: 'fantezi',
         studioFabric: 'auto_lock',
         studioShot: 'hero',
         studioPromptMode: 'single',
+        studioIncludeLogo: true,
         studioNote: '',
         studioRawDataUrl: '',
         studioRawMime: 'image/jpeg',
@@ -1103,11 +1132,11 @@
         studioRawKb: 0,
         studioFormat: '4:5',
         studioFilter: 'gunisigi',
-        studioLogo: 'koyu',
-        studioLogoPos: 'br',
-        studioLogoScale: 28,
-        studioLogoOpacity: 92,
-        studioRibbonText: '%100 Gizli Kargo • İzmir Elden Teslim',
+        studioLogo: 'marka',
+        studioLogoPos: 'tr',
+        studioLogoScale: 20,
+        studioLogoOpacity: 96,
+        studioRibbonText: '%100 Gizli Kargo • İndirimli Sabit Kargo',
         studioBgRemoved: false,
         studioBgColor: '#FAF6F2',
         studioBgBusy: false,
@@ -1245,10 +1274,60 @@
         return STUDIO_SCENES[style] ? style : 'flatlay';
       }
 
+      var DEFAULT_CATEGORIES = ['Fantezi', 'Sütyen Takımları', 'Kadın Pijama', 'Çocuk Pijama', 'Setler', 'Külot', 'Mayokini'];
+
+      function getCategories() {
+        var base = (Array.isArray(state.config.kategoriler) && state.config.kategoriler.length)
+          ? state.config.kategoriler.slice()
+          : DEFAULT_CATEGORIES.slice();
+        var seen = {};
+        var out = [];
+        var add = function (c) {
+          var t = String(c || '').trim();
+          if (!t) return;
+          var k = t.toLocaleLowerCase('tr-TR');
+          if (!seen[k]) { seen[k] = true; out.push(t); }
+        };
+        base.forEach(add);
+        (state.urunler || []).forEach(function (u) { add(u.kategori); });
+        return out;
+      }
+
+      function sizeSortRank(rawKey) {
+        var k = String(rawKey || '').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+        var compact = k.replace(/\s*[-–/]\s*/g, '-');
+        var letterMap = {
+          'xxs': 10, 'xs': 20, 's': 30, 's-m': 35, 'm': 40, 'm-l': 45,
+          'l': 50, 'l-xl': 55, 'xl': 60, 'xl-xxl': 65, 'xl-2xl': 65,
+          'xxl': 70, '2xl': 70, '2xl-3xl': 75, '3xl': 80, '4xl': 90, '5xl': 100, '6xl': 110
+        };
+        if (letterMap[compact] !== undefined) return letterMap[compact];
+        var bra = compact.match(/^(\d{2,3})\s*([a-f])$/i);
+        if (bra) {
+          var cup = bra[2].toLowerCase().charCodeAt(0) - 97;
+          return 2000 + (parseInt(bra[1], 10) * 10) + cup;
+        }
+        if (/^\d+$/.test(compact)) return 3000 + parseInt(compact, 10);
+        var ageRange = compact.match(/^(\d{1,2})-(\d{1,2})/);
+        if (ageRange) return 4000 + (parseInt(ageRange[1], 10) * 10) + parseInt(ageRange[2], 10);
+        var ageSingle = compact.match(/^(\d{1,2})\s*yaş/);
+        if (ageSingle) return 4000 + (parseInt(ageSingle[1], 10) * 10);
+        if (compact === 'standart' || compact === 'tek beden') return 9000;
+        return 10000;
+      }
+
+      function sortSizeKeys(keys) {
+        return (Array.isArray(keys) ? keys.slice() : []).sort(function (a, b) {
+          var ra = sizeSortRank(a), rb = sizeSortRank(b);
+          if (ra !== rb) return ra - rb;
+          return String(a).localeCompare(String(b), 'tr-TR');
+        });
+      }
+
       function defaultSizeTypeForCategory(cat) {
         if (cat === 'Sütyen Takımları') return '75B-95B';
-        if (cat === 'Çocuk Pijama') return '4-12 Yaş';
-        if (cat === 'Külot') return 'Tek Beden';
+        if (cat === 'Çocuk Pijama') return '4-14 Yaş';
+        if (cat === 'Külot') return 'Standart';
         return 'S-M-L-XL';
       }
 
@@ -1274,7 +1353,7 @@
       }
 
       function distributeQuantity(qty, keys) {
-        var list = Array.isArray(keys) && keys.length ? keys : ['Tek Beden'];
+        var list = Array.isArray(keys) && keys.length ? sortSizeKeys(keys) : ['Standart'];
         var total = Math.max(0, Math.round(Number(qty) || 0));
         var res = {};
         list.forEach(function (k) { res[k] = 0; });
@@ -1298,12 +1377,19 @@
       }
 
       function buildLockedPrompt(opts) {
-        var catKey = STUDIO_CATEGORIES[opts.cat] ? opts.cat : 'fantezi';
+        var catKey = opts.cat || 'fantezi';
         var fabricKey = FABRIC_LOCKS[opts.fabric] ? opts.fabric : 'auto_lock';
         var shotKey = SHOT_PURPOSES[opts.shot] ? opts.shot : 'hero';
         var effectiveStyle = (opts.style === 'editoryal_manken' && catKey !== 'kulot') ? 'manken' : (PROMPT_TEMPLATES[opts.style] ? opts.style : 'manken');
+        var includeLogo = Boolean(opts.includeLogo);
 
-        var catObj = STUDIO_CATEGORIES[catKey];
+        var catObj = STUDIO_CATEGORIES[catKey] || {
+          label: catKey,
+          enItem: 'boutique apparel item (' + catKey + ')',
+          trItem: String(catKey) + ' ürünü',
+          lifestyleEn: 'styled cleanly on warm raw linen in soft natural morning daylight',
+          lifestyleTr: 'sıcak ham keten zeminde yumuşak sabah gün ışığında'
+        };
         var fabObj = FABRIC_LOCKS[fabricKey];
         var shotObj = SHOT_PURPOSES[shotKey];
         var stObj = PROMPT_TEMPLATES[effectiveStyle];
@@ -1326,6 +1412,13 @@
           sceneTr = shotObj.tr + ' ' + stObj.stageTr;
         }
 
+        var logoSceneEn = includeLogo
+          ? ' Brand identity: Place the exact circular Asmin Lingerie rose-gold logo from attached Reference Image 2 cleanly as a subtle luxury brand seal in the top-right corner (~14% of image width) with a soft grounded edge, preserving its exact shape, colors, and typography ("Asmin LINGERIE / Kendini özel hisset...") unchanged.'
+          : '';
+        var logoSceneTr = includeLogo
+          ? ' Kurumsal kimlik: Ekli 2. referans görseldeki yuvarlak Asmin Lingerie rose-gold logosunu sağ üst köşede (~%14 genişlikte) şeklini, renklerini ve yazısını hiç bozmadan zarif bir marka mührü olarak yerleştir.'
+          : '';
+
         var extraEn = (prodName ? ' Product reference: ' + prodName + '.' : '') + (note ? ' Additional art direction: ' + note + '.' : '');
         var extraTr = (prodName ? ' Ürün: ' + prodName + '.' : '') + (note ? ' Ek istek: ' + note + '.' : '');
 
@@ -1343,15 +1436,22 @@
           ? 'Yalnızca bel-üst uyluk arası yüzsüz, sade ticari lookbook kadrajı; yüz veya kışkırtıcı poz yok.'
           : 'İnsan manken, cilt veya yüz yok.';
 
+        var logoAvoidEn = includeLogo
+          ? 'Do NOT redraw, distort, or misspell the attached brand logo; no other third-party logos,'
+          : 'no logos,';
+        var logoAvoidTr = includeLogo
+          ? 'Eklenen marka logosunu bozma veya yanlış yazma; başka üçüncü taraf logo yok,'
+          : 'logo,';
+
         var en = [
           '[1. IMMUTABLE GARMENT LOCK]',
           'Keep the exact ' + catObj.enItem + ' from the uploaded reference photo 100% unchanged: exact color hue, pattern, lace/print motif, stitching, straps, buttons, trims, and silhouette. ' + fabObj.en,
           '',
           '[2. SCENE, COMPOSITION & LIGHTING]',
-          sceneEn + extraEn + ' Vertical 4:5 portrait framing.',
+          sceneEn + logoSceneEn + extraEn + ' Vertical 4:5 portrait framing.',
           '',
           '[3. STRICT AVOID]',
-          'Do NOT alter garment design, fabric texture, color, or proportions. ' + antiGlossEn + ' ' + humanRuleEn + ' No text, no price tags, no logos, no watermarks, no harsh flash glare.'
+          'Do NOT alter garment design, fabric texture, color, or proportions. ' + antiGlossEn + ' ' + humanRuleEn + ' No text, no price tags, ' + logoAvoidEn + ' no watermarks, no harsh flash glare.'
         ].join('\n');
 
         var tr = [
@@ -1359,10 +1459,10 @@
           'Yüklediğim referans fotoğraftaki ' + catObj.trItem + ' ürününü renk tonu, desen, dantel/baskı, dikiş, askı, düğme, biye ve kalıp olarak %100 birebir koru. ' + fabObj.tr,
           '',
           '[2. SAHNE, KADRAJ & IŞIK]',
-          sceneTr + extraTr + ' Dikey 4:5 portre kadraj.',
+          sceneTr + logoSceneTr + extraTr + ' Dikey 4:5 portre kadraj.',
           '',
           '[3. KESİN YASAKLAR]',
-          'Tasarımı, kumaş dokusunu, rengi veya oranı değiştirme. ' + antiGlossTr + ' ' + humanRuleTr + ' Yazı, fiyat etiketi, logo, filigran ve sert flaş parlaması yok.'
+          'Tasarımı, kumaş dokusunu, rengi veya oranı değiştirme. ' + antiGlossTr + ' ' + humanRuleTr + ' Yazı, fiyat etiketi, ' + logoAvoidTr + ' filigran ve sert flaş parlaması yok.'
         ].join('\n');
 
         return {
@@ -1556,6 +1656,7 @@
 
         // Logo overlay
         var logoMap = {
+          marka: './assets/asmin_marka_rozet.png',
           koyu: './assets/asmin_logo_koyu.png',
           acik: './assets/asmin_logo_acik.png',
           rozet: './assets/asmin_rozet_yuvarlak.png'
@@ -1563,17 +1664,25 @@
         if (state.studioLogo !== 'yok' && logoMap[state.studioLogo]) {
           var lImg = await loadLogoImg(logoMap[state.studioLogo]);
           if (lImg) {
-            var pct = Math.max(0.14, Math.min(0.5, (Number(state.studioLogoScale) || 28) / 100));
+            var pct = Math.max(0.12, Math.min(0.5, (Number(state.studioLogoScale) || 20) / 100));
             var lw = dims.w * pct;
             var lh = lw * (lImg.height / lImg.width);
-            var pad = 42;
+            var pad = 38;
+            var topPad = pad + (state.studioFormat === '9:16' ? 120 : 0);
             var lx = dims.w - lw - pad;
             var ly = dims.h - ribbonH - lh - pad;
-            if (state.studioLogoPos === 'bl') { lx = pad; ly = dims.h - ribbonH - lh - pad; }
-            else if (state.studioLogoPos === 'tc') { lx = (dims.w - lw) / 2; ly = pad + (state.studioFormat === '9:16' ? 120 : 0); }
+            if (state.studioLogoPos === 'tr') { lx = dims.w - lw - pad; ly = topPad; }
+            else if (state.studioLogoPos === 'tl') { lx = pad; ly = topPad; }
+            else if (state.studioLogoPos === 'bl') { lx = pad; ly = dims.h - ribbonH - lh - pad; }
+            else if (state.studioLogoPos === 'tc') { lx = (dims.w - lw) / 2; ly = topPad; }
             else if (state.studioLogoPos === 'bc') { lx = (dims.w - lw) / 2; ly = dims.h - ribbonH - lh - pad; }
             ctx.save();
-            ctx.globalAlpha = Math.max(0.3, Math.min(1, (Number(state.studioLogoOpacity) || 92) / 100));
+            ctx.globalAlpha = Math.max(0.3, Math.min(1, (Number(state.studioLogoOpacity) || 96) / 100));
+            if (state.studioLogo === 'marka' || state.studioLogo === 'rozet') {
+              ctx.shadowColor = 'rgba(42, 20, 30, 0.24)';
+              ctx.shadowBlur = 16;
+              ctx.shadowOffsetY = 6;
+            }
             ctx.drawImage(lImg, lx, ly, lw, lh);
             ctx.restore();
           }
@@ -1606,12 +1715,12 @@
       var PAKET_ETIKET = { opak_poset: 'Opak Poşet', kucuk_kutu: 'Küçük Kutu', buyuk_kutu: 'Büyük Kutu' };
       var BEDEN_SABLON = {
         'S-M-L-XL': { S: 1, M: 1, L: 1, XL: 1 },
+        'S-5XL': { S: 1, M: 1, L: 1, XL: 1, XXL: 1, '3XL': 0, '4XL': 0, '5XL': 0 },
+        'S-M..XL-XXL': { 'S-M': 1, 'M-L': 1, 'L-XL': 1, 'XL-XXL': 1 },
+        'XL-5XL': { XL: 1, XXL: 1, '3XL': 1, '4XL': 0, '5XL': 0 },
         '75B-95B': { '75B': 1, '80B': 1, '85B': 1, '90B': 1, '95B': 0 },
-        'Tek Beden': { 'Tek Beden': 2 },
-        'XL-2XL-3XL': { XL: 1, '2XL': 1, '3XL': 0 },
-        '4-12 Yaş': { '4-6 Yaş': 1, '6-8 Yaş': 1, '8-10 Yaş': 1, '10-12 Yaş': 1 },
-        'S-M': { S: 2, M: 2 },
-        'L-XL': { L: 2, XL: 2 }
+        '4-14 Yaş': { '4-5 Yaş': 1, '5-6 Yaş': 1, '6-7 Yaş': 1, '7-8 Yaş': 1, '8-9 Yaş': 1, '9-10 Yaş': 1, '10-11 Yaş': 1, '11-12 Yaş': 1, '12-13 Yaş': 0, '13-14 Yaş': 0 },
+        'Standart': { Standart: 2 }
       };
 
       var CHECKLIST_ITEMS = [
@@ -1824,9 +1933,9 @@
       };
 
       var DM_TEMPLATES = [
-        { baslik: '1) Altın İlk Fiyat Cevabı ("Fiyat nedir?")', etiket: 'Görüldü sorununu bitirir', metin: 'Merhaba, hoş geldiniz 🌸 İncelediğiniz model özel hediye paketinde ve dışarıdan içeriği kesinlikle belli olmayan %100 gizli kargo ile [FIYAT] TL\'dir.\n\nİzmir içi elden teslim, tüm Türkiye\'ye indirimli sabit kargo ile gönderim yapıyoruz. Hangi bedeni düşünüyordunuz, hemen stoktan kontrol edelim mi? ✨' },
+        { baslik: '1) Altın İlk Fiyat Cevabı ("Fiyat nedir?")', etiket: 'Görüldü sorununu bitirir', metin: 'Merhaba, hoş geldiniz 🌸 İncelediğiniz model özel hediye paketinde ve dışarıdan içeriği kesinlikle belli olmayan %100 gizli kargo ile [FIYAT] TL\'dir.\n\nTüm Türkiye\'ye indirimli sabit kargo ile gönderim yapıyoruz. Hangi bedeni düşünüyordunuz, hemen stoktan kontrol edelim mi? ✨' },
         { baslik: '2) 24 Saat Sonra "Görüldü" Takibi', etiket: 'Sessiz alıcıyı getirir', metin: 'Merhaba tekrar 🌸 Dün incelediğiniz modelde stoklarımız sınırlı. Beden/kalıp konusunda ya da kargo-ödeme detaylarıyla ilgili aklınıza takılan bir şey varsa memnuniyetle yardımcı olalım ✨' },
-        { baslik: '3) IBAN / Ödeme Güven İtirazı', etiket: 'Kaçışı önler', metin: 'İçiniz tamamen rahat olsun 🤍 Sayfamızdaki "Memnuniyet 💕" ve "Hazırlık 🎀 Kargo" öne çıkanlarında önceki teslimat ve müşteri yorumlarımızı görebilirsiniz.\n\nSiparişiniz özenle hazırlanıp takip kodunuz aynı gün paylaşılır. Dış pakette iç giyim veya marka ifadesi asla yazmaz. Dilerseniz İzmir Buca içi elden teslim de yapabiliriz.' },
+        { baslik: '3) IBAN / Ödeme Güven İtirazı', etiket: 'Kaçışı önler', metin: 'İçiniz tamamen rahat olsun 🤍 Sayfamızdaki "Memnuniyet 💕" ve "Hazırlık 🎀 Kargo" öne çıkanlarında önceki teslimat ve müşteri yorumlarımızı görebilirsiniz.\n\nSiparişiniz özenle hazırlanıp takip kodunuz aynı gün paylaşılır. Dış pakette iç giyim veya marka ifadesi asla yazmaz.' },
         { baslik: '4) Stokta Olmayan Model / Ön Sipariş', etiket: 'Stok şişirmez', metin: 'Beğendiğiniz model şu an tükendi ancak her hafta düzenli yenileme yapıyoruz 🌸 İsterseniz ön sipariş listemize bedeninizi ekleyelim; yeni partide geldiği gün önce size haber verelim. Hangi bedeni not alayım?' },
         { baslik: '5) Kişisel İsim Soran / Sınırı Aşan DM', etiket: 'Güvenlik', metin: 'Merhaba, Asmin Lingerie satış ekibinden yardımcı oluyorum 😊 Sadece ürün, beden ve sipariş bilgileri üzerinden destek verebiliyoruz. İlgilendiğiniz bir model varsa kodunu veya görselini iletebilirsiniz.' },
         { baslik: '6) "Arkadaşını Getir" Referans Mesajı', etiket: 'Tavsiye motoru', metin: 'Güzel alışverişiniz için çok teşekkür ederiz 🌸 Bir arkadaşınızı yönlendirip ilk siparişinde adınızı söylemesi halinde ikinize de 50 TL indirim (veya sürpriz hediye külot) tanımlıyoruz! 🤍' },
@@ -1834,7 +1943,7 @@
         { baslik: '8) Sezon Sonu Kapanış Duyurusu', etiket: 'Hızlı nakit', metin: 'Sezon sonu son parçalar 🎀 Sınırlı sayıdaki dönemsel ürünlerde özel indirimli paket fiyatı ve opak gizli paketleme aktif. Bedeninizi yazarsanız hemen ayıralım!' }
       ];
 
-      var NEW_BIO = 'ASMIN LINGERIE ✨\n♡ Şıklık • Zarafet • Özgüven\n📦 %100 Gizli Paketleme (İçerik Görünmez)\n🚚 Türkiye Geneli İndirimli Sabit Kargo\n📍 İzmir / Buca Elden Teslim\n💌 Fiyat & Sipariş: WhatsApp / DM';
+      var NEW_BIO = 'ASMIN LINGERIE ✨\n♡ Şıklık • Zarafet • Özgüven\n📦 %100 Gizli Paketleme (İçerik Görünmez)\n🚚 Türkiye Geneli İndirimli Sabit Kargo\n🎁 Özel Hediye Paketi\n💌 Fiyat & Sipariş: WhatsApp / DM';
 
       /* ---------- SAFE DOM HELPERS (ZERO unsafe sinks) ---------- */
       function el(tag, attrs, children) {
@@ -1974,7 +2083,7 @@
 
       function applyRoleVisibility() {
         var admin = isAdmin();
-        var ids = ['btnNewProduct', 'btnScanReceipt', 'btnNewOrder', 'btnNewLedger', 'btnExportJson', 'shopSettingsCard', 'kasaCoachCard'];
+        var ids = ['btnNewProduct', 'btnScanReceipt', 'btnCategories', 'btnNewOrder', 'btnNewLedger', 'btnExportJson', 'shopSettingsCard', 'kasaCoachCard'];
         ids.forEach(function (id) {
           var btn = document.getElementById(id);
           if (btn) btn.classList.toggle('hidden', !admin);
@@ -2103,7 +2212,7 @@
           x2.fillStyle = '#FAF6F2'; x2.font = 'bold 58px -apple-system, Segoe UI, Arial, sans-serif';
           x2.fillText(fmtTL(fiyat), 540, ly + 158);
         }
-        var bList = p ? Object.keys(p.bedenler || {}).filter(function (b) { return Number(p.bedenler[b]) > 0; }) : [];
+        var bList = p ? sortSizeKeys(Object.keys(p.bedenler || {}).filter(function (b) { return Number(p.bedenler[b]) > 0; })) : [];
         x2.fillStyle = '#23191D'; x2.font = '600 34px -apple-system, Segoe UI, Arial, sans-serif';
         x2.fillText('Mevcut Bedenler', 540, ly + 290);
         x2.fillStyle = '#6C5B61'; x2.font = 'bold 40px -apple-system, Segoe UI, Arial, sans-serif';
@@ -2127,7 +2236,7 @@
         x3.fillText('Güvenle Sipariş Verin', 540, 440);
         var rows3 = [
           ['🔒 %100 Gizli Paketleme', 'Dışarıdan içeriği asla belli olmaz'],
-          ['📍 İzmir Buca Elden Teslim', 'Hızlı & ücretsiz buluşma imkanı'],
+          ['🎁 Özel Hediye Paketi', 'Özenli kutulu & şık sunum'],
           ['🚚 İndirimli Sabit Kargo', 'Türkiye geneli ' + fmtTL(state.config.sabitKargoMusteri || 110)],
           ['📏 Beden Danışmanlığı', 'Boy-kilonuza göre doğru kalıp']
         ];
@@ -2184,7 +2293,14 @@
           if (row.key === 'checklist' && row.value) state.checklist = row.value;
         });
 
-        await hydrateSignedUrls(state.urunler.map(function (u) { return u.foto_path; }));
+        var allPhotoPaths = [];
+        state.urunler.forEach(function (u) {
+          if (u.foto_path) allPhotoPaths.push(u.foto_path);
+          if (Array.isArray(u.ek_fotolar)) {
+            u.ek_fotolar.forEach(function (ef) { if (ef && ef.foto_path) allPhotoPaths.push(ef.foto_path); });
+          }
+        });
+        await hydrateSignedUrls(allPhotoPaths);
         renderAll();
       }
 
@@ -2218,7 +2334,7 @@
       }
 
       function renderCategoryChips() {
-        var cats = ['Tümü', 'Acil Kontrol', 'Kritik (≤2)', 'Fotoğrafsız', 'Tükendi', 'Fantezi', 'Sütyen Takımları', 'Kadın Pijama', 'Çocuk Pijama', 'Setler', 'Külot', 'Mayokini'];
+        var cats = ['Tümü', 'Acil Kontrol', 'Kritik (≤2)', 'Fotoğrafsız', 'Tükendi'].concat(getCategories());
         clearAndAppend(document.getElementById('categoryChips'), cats.map(function (c) {
           return el('button', {
             type: 'button',
@@ -2291,14 +2407,17 @@
           var karYeni = urunNetKar(u);
           var totalQty = urunToplamStok(u);
           var imgUrl = u.foto_path ? state.photoUrls[u.foto_path] : '';
+          var extraCount = Array.isArray(u.ek_fotolar) ? u.ek_fotolar.filter(function (x) { return x && (x.foto_path || x.vitrin_foto_url); }).length : 0;
           var thumb = imgUrl ? el('img', { src: imgUrl, alt: u.ad, loading: 'lazy' }) : document.createTextNode(u.kod);
+          var thumbChildren = [thumb];
+          if (extraCount > 0) thumbChildren.push(el('span', { className: 'thumb-count', text: (1 + extraCount) + ' foto' }));
 
           var badges = [el('span', { className: 'badge badge-rose', text: u.kategori })];
           if (u.etiket === 'unutulan') badges.push(el('span', { className: 'badge badge-danger', text: 'Fiyatsız!' }));
           else if (u.etiket === 'yildiz') badges.push(el('span', { className: 'badge badge-ok', text: 'Yıldız Ürün' }));
           else if (u.etiket === 'sezon') badges.push(el('span', { className: 'badge badge-warn', text: 'Sezon Sonu' }));
           else if (u.etiket === 'telif') badges.push(el('span', { className: 'badge badge-info', text: 'Telifsiz Ad' }));
-          if (u.kanal === 'WhatsApp + Elden') badges.push(el('span', { className: 'badge badge-info', text: 'WA/Elden' }));
+          if (u.kanal === 'Yalnızca WhatsApp') badges.push(el('span', { className: 'badge badge-info', text: 'WhatsApp' }));
           if (totalQty === 0) badges.push(el('span', { className: 'badge badge-danger', text: 'Tükendi' }));
           else if (totalQty <= 2) badges.push(el('span', { className: 'badge badge-warn', text: 'Son ' + totalQty + '!' }));
           if (u.vitrin_acik !== false && totalQty > 0) badges.push(el('span', { className: 'badge badge-ok', text: 'Vitrinde' }));
@@ -2306,7 +2425,7 @@
           var karCls = (karYeni === null || karYeni < 0) ? 'neg' : (karYeni < 80 ? 'mid' : 'pos');
 
           var admin = isAdmin();
-          var sizeNodes = Object.keys(u.bedenler || {}).map(function (b) {
+          var sizeNodes = sortSizeKeys(Object.keys(u.bedenler || {})).map(function (b) {
             var qty = Number(u.bedenler[b]) || 0;
             if (!admin) {
               return el('div', { className: 'size-chip' + (qty === 0 ? ' zero' : ''), style: 'padding:5px 8px;gap:4px;' }, [
@@ -2338,7 +2457,7 @@
 
           return el('article', { className: 'card' }, [
             el('div', { className: 'prod-top' }, [
-              el('div', { className: 'prod-thumb' }, [thumb]),
+              el('div', { className: 'prod-thumb' }, thumbChildren),
               el('div', { className: 'prod-info' }, [
                 el('h3', { className: 'prod-title', style: 'margin:0 0 3px;color:var(--ink);', text: u.ad }),
                 el('div', { className: 'prod-meta', text: 'Depo: ' + (u.depo_notu || u.kod) + ' • ' + (PAKET_ETIKET[u.paket_tipi] || 'Kutu') + ' (' + paketMaliyeti(u.paket_tipi) + ' TL)' }),
@@ -2357,8 +2476,8 @@
                 type: 'button', className: 'btn btn-sm btn-soft', text: 'DM Cevabı Kopyala',
                 onclick: function () {
                   var fiyat = Number(u.satis) > 0 ? u.satis : u.onerilen_satis;
-                  var bList = Object.keys(u.bedenler || {}).filter(function (b) { return Number(u.bedenler[b]) > 0; });
-                  var msg = 'Merhaba, hoş geldiniz 🌸\n' + u.ad + ' — özel paketinde ve dışarıdan içeriği belli olmayan %100 gizli kargo ile ' + fmtTL(fiyat) + '.\nMevcut bedenler: ' + (bList.length ? bList.join(', ') : 'Ön sipariş') + '.\nİzmir içi elden teslim, tüm Türkiye\'ye indirimli sabit kargo (' + state.config.sabitKargoMusteri + ' TL) ile gönderiyoruz. Hangi bedeni ayıralım? ✨';
+                  var bList = sortSizeKeys(Object.keys(u.bedenler || {}).filter(function (b) { return Number(u.bedenler[b]) > 0; }));
+                  var msg = 'Merhaba, hoş geldiniz 🌸\n' + u.ad + ' — özel paketinde ve dışarıdan içeriği belli olmayan %100 gizli kargo ile ' + fmtTL(fiyat) + '.\nMevcut bedenler: ' + (bList.length ? bList.join(', ') : 'Ön sipariş') + '.\nTüm Türkiye\'ye indirimli sabit kargo (' + state.config.sabitKargoMusteri + ' TL) ile gönderiyoruz. Hangi bedeni ayıralım? ✨';
                   copyText(msg, 'DM cevabı');
                 }
               }),
@@ -2645,11 +2764,47 @@
           clearAndAppend(lWrap, el('div', { className: 'empty-state', text: 'Hareket yok.' }));
           return;
         }
-        clearAndAppend(lWrap, state.kasa.slice(0, 40).map(function (k) {
+        var adminKasa = isAdmin();
+        clearAndAppend(lWrap, state.kasa.slice(0, 100).map(function (k) {
           var pos = (k.tip === 'gelir' || k.tip === 'sermaye');
-          return el('div', { className: 'ledger-row' }, [
-            el('div', {}, [el('div', { style: 'font-weight:600;', text: k.aciklama || k.tip }), el('div', { style: 'font-size:11.5px;color:var(--muted);', text: k.kanal + ' • ' + fmtDate(k.tarih) })]),
-            el('span', { className: pos ? 'pos' : 'neg', text: (pos ? '+' : '-') + fmtTL(k.tutar) })
+          var confirmDel = state.ledgerDeleteConfirmId === k.id;
+          return el('div', { className: 'ledger-row', style: 'align-items:flex-start;' }, [
+            el('div', { style: 'min-width:0;flex:1;' }, [
+              el('div', { style: 'font-weight:600;', text: k.aciklama || k.tip }),
+              el('div', { style: 'font-size:11.5px;color:var(--muted);', text: k.kanal + ' • ' + fmtDate(k.tarih) })
+            ]),
+            el('div', { style: 'text-align:right;flex:0 0 auto;' }, [
+              el('span', { className: pos ? 'pos' : 'neg', style: 'display:block;font-weight:700;', text: (pos ? '+' : '-') + fmtTL(k.tutar) }),
+              adminKasa ? el('div', { className: 'ledger-actions' }, [
+                el('button', {
+                  type: 'button', className: 'btn btn-sm btn-soft', text: 'Düzenle',
+                  onclick: function () { openLedgerModal(k); }
+                }),
+                confirmDel ? el('button', {
+                  type: 'button', className: 'btn btn-sm btn-danger', text: 'Sil!',
+                  onclick: async function () {
+                    var dr = await sb.from('ledger_entries').delete().eq('id', k.id);
+                    if (dr.error) { showToast('Silinemedi: ' + dr.error.message); return; }
+                    state.ledgerDeleteConfirmId = '';
+                    await loadAllData();
+                    showToast('Kasa hareketi silindi, toplamlar güncellendi.');
+                  }
+                }) : el('button', {
+                  type: 'button', className: 'btn btn-sm btn-danger-outline', text: 'Sil',
+                  onclick: function () {
+                    state.ledgerDeleteConfirmId = k.id;
+                    renderKasa();
+                  }
+                }),
+                confirmDel ? el('button', {
+                  type: 'button', className: 'btn btn-sm', text: 'İptal',
+                  onclick: function () {
+                    state.ledgerDeleteConfirmId = '';
+                    renderKasa();
+                  }
+                }) : null
+              ]) : null
+            ])
           ]);
         }));
         renderKasaCoach();
@@ -2886,7 +3041,7 @@
                 try {
                   var catalogSummary = state.urunler.filter(function (u) { return urunToplamStok(u) > 0; }).map(function (u) {
                     var b = {};
-                    Object.keys(u.bedenler || {}).forEach(function (k) { if (Number(u.bedenler[k]) > 0) b[k] = Number(u.bedenler[k]); });
+                    sortSizeKeys(Object.keys(u.bedenler || {})).forEach(function (k) { if (Number(u.bedenler[k]) > 0) b[k] = Number(u.bedenler[k]); });
                     return { kod: u.kod, ad: u.ad, kategori: u.kategori, fiyat: Number(u.satis) > 0 ? u.satis : u.onerilen_satis, bedenler: b };
                   });
                   var r = await callGeminiStudio({
@@ -2989,6 +3144,7 @@
             fabric: state.studioFabric,
             shot: state.studioShot,
             style: state.studioStyle,
+            includeLogo: state.studioIncludeLogo,
             customNote: state.studioNote,
             product: curStudioProd
           });
@@ -3026,6 +3182,7 @@
                 cat: state.studioCat,
                 fabric: state.studioFabric,
                 style: state.studioStyle,
+                includeLogo: state.studioIncludeLogo,
                 customNote: state.studioNote,
                 product: curStudioProd
               })
@@ -3050,6 +3207,21 @@
                 onclick: function () { state.studioPromptMode = 'pack'; renderStudio(); }
               })
             ]),
+            el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;' }, [
+              el('button', {
+                type: 'button',
+                className: 'chip' + (state.studioIncludeLogo ? ' active' : ''),
+                text: state.studioIncludeLogo ? '🏷️ Kurumsal Logo: Açık (2. Görsel)' : '🏷️ Kurumsal Logo: Kapalı',
+                onclick: function () { state.studioIncludeLogo = !state.studioIncludeLogo; renderStudio(); }
+              }),
+              el('a', {
+                className: 'btn btn-sm btn-soft',
+                href: './assets/asmin_marka_rozet.png',
+                download: 'asmin_marka_rozet.png',
+                text: '⬇️ Resmi Logoyu İndir'
+              })
+            ]),
+            state.studioIncludeLogo ? el('div', { style: 'font-size:11.5px;color:var(--muted);margin-bottom:8px;', text: 'İpucu: Harici Gemini\'de ürün fotoğrafının yanına 2. görsel olarak Resmi Logo PNG\'sini ekleyin. Logo yazısı bozulursa çipi kapatıp temiz görsel üretin, sonra Kart 3\'ten piksel-net basın.' }) : null,
             lockedPromptObj.warn ? el('div', { className: 'callout warn', text: '⚠️ ' + lockedPromptObj.warn }) : null,
             lockedPromptObj.ipucu ? el('div', { className: 'callout info', text: '📸 ' + lockedPromptObj.ipucu }) : null
           ];
@@ -3060,7 +3232,7 @@
               text: '📋 4\'lü Setin Tamamını Kopyala (EN)',
               onclick: function () {
                 var freshPack = buildFourShotPack({
-                  cat: state.studioCat, fabric: state.studioFabric, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct()
+                  cat: state.studioCat, fabric: state.studioFabric, style: state.studioStyle, includeLogo: state.studioIncludeLogo, customNote: state.studioNote, product: getStudioProduct()
                 });
                 var combined = freshPack.map(function (fp) { return '=== ' + fp.shotLabel + ' ===\n' + fp.en; }).join('\n\n');
                 copyText(combined, '4\'lü Satış Seti');
@@ -3096,7 +3268,7 @@
                   type: 'button', className: 'btn btn-sm btn-primary', style: 'flex:1 1 150px;',
                   text: '📋 İngilizce Promptu Kopyala',
                   onclick: function () {
-                    var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct() }).en;
+                    var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, includeLogo: state.studioIncludeLogo, customNote: state.studioNote, product: getStudioProduct() }).en;
                     copyText(txt, 'İngilizce prompt');
                   }
                 }),
@@ -3104,7 +3276,7 @@
                   type: 'button', className: 'btn btn-sm btn-soft', style: 'flex:1 1 150px;',
                   text: '🚀 Kopyala & Gemini\'yi Aç',
                   onclick: function () {
-                    var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct() }).en;
+                    var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, includeLogo: state.studioIncludeLogo, customNote: state.studioNote, product: getStudioProduct() }).en;
                     copyText(txt, 'İngilizce prompt');
                     window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
                   }
@@ -3116,7 +3288,7 @@
                 type: 'button', className: 'btn btn-sm btn-soft btn-block',
                 text: '📋 Türkçe Promptu Kopyala',
                 onclick: function () {
-                  var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct() }).tr;
+                  var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, includeLogo: state.studioIncludeLogo, customNote: state.studioNote, product: getStudioProduct() }).tr;
                   copyText(txt, 'Türkçe prompt');
                 }
               })
@@ -3166,7 +3338,7 @@
               ]),
               el('div', { className: 'form-grid' }, [
                 el('div', { className: 'field' }, [
-                  el('label', { text: 'Kategori (7 Gerçek + Kutu)' }),
+                  el('label', { text: 'Kategori' }),
                   el('select', {
                     onchange: function (e) {
                       state.studioCat = e.target.value;
@@ -3176,11 +3348,19 @@
                       }
                       renderStudio();
                     }
-                  }, Object.keys(STUDIO_CATEGORIES).map(function (ck) {
-                    var o = el('option', { value: ck, text: STUDIO_CATEGORIES[ck].label });
-                    if (ck === state.studioCat) o.selected = true;
-                    return o;
-                  }))
+                  }, (function () {
+                    var opts = Object.keys(STUDIO_CATEGORIES).map(function (ck) { return [ck, STUDIO_CATEGORIES[ck].label]; });
+                    var knownLabels = {};
+                    opts.forEach(function (p) { knownLabels[p[1].toLocaleLowerCase('tr-TR')] = true; });
+                    getCategories().forEach(function (c) {
+                      if (!knownLabels[c.toLocaleLowerCase('tr-TR')]) opts.push([c, c]);
+                    });
+                    return opts.map(function (pair) {
+                      var o = el('option', { value: pair[0], text: pair[1] });
+                      if (pair[0] === state.studioCat) o.selected = true;
+                      return o;
+                    });
+                  })())
                 ]),
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Çekim Stili' }),
@@ -3230,7 +3410,7 @@
                   oninput: function (e) {
                     state.studioNote = e.target.value;
                     if (state.studioPromptMode === 'single') {
-                      var liveP = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct() });
+                      var liveP = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, includeLogo: state.studioIncludeLogo, customNote: state.studioNote, product: getStudioProduct() });
                       var enN = document.getElementById('extPromptEnBox');
                       var trN = document.getElementById('extPromptTrBox');
                       if (enN) enN.textContent = liveP.en;
@@ -3395,15 +3575,17 @@
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Şeffaf Marka Logosu' }),
                   el('select', { onchange: function (e) { state.studioLogo = e.target.value; drawStudioCanvas(canvasEl); } }, [
-                    ['koyu', 'Koyu Logo (Açık Zemin)'],
-                    ['acik', 'Açık Logo (Koyu Zemin)'],
-                    ['rozet', 'Yuvarlak Rozet'],
+                    ['marka', 'Resmi Marka Logosu (Asmin Rozet)'],
+                    ['koyu', 'Koyu Yazı Logo (Açık Zemin)'],
+                    ['acik', 'Açık Yazı Logo (Koyu Zemin)'],
                     ['yok', 'Logosuz']
                   ].map(function (p) { var o = el('option', { value: p[0], text: p[1] }); if (p[0] === state.studioLogo) o.selected = true; return o; }))
                 ]),
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Logo Konumu' }),
                   el('select', { onchange: function (e) { state.studioLogoPos = e.target.value; drawStudioCanvas(canvasEl); } }, [
+                    ['tr', 'Sağ Üst (Önerilen)'],
+                    ['tl', 'Sol Üst'],
                     ['br', 'Sağ Alt'],
                     ['bl', 'Sol Alt'],
                     ['tc', 'Üst Orta'],
@@ -3413,7 +3595,7 @@
                 el('div', { className: 'field' }, [
                   el('label', { text: 'Logo Boyutu (%' + state.studioLogoScale + ')' }),
                   el('input', {
-                    type: 'range', min: '16', max: '48', value: String(state.studioLogoScale),
+                    type: 'range', min: '12', max: '48', value: String(state.studioLogoScale),
                     oninput: function (e) { state.studioLogoScale = Number(e.target.value); e.target.previousSibling.textContent = 'Logo Boyutu (%' + state.studioLogoScale + ')'; drawStudioCanvas(canvasEl); }
                   })
                 ]),
@@ -3430,7 +3612,7 @@
                 el('input', {
                   type: 'text',
                   value: state.studioRibbonText,
-                  placeholder: 'Örn: %100 Gizli Kargo • İzmir Elden Teslim',
+                  placeholder: 'Örn: %100 Gizli Kargo • İndirimli Sabit Kargo',
                   oninput: function (e) { state.studioRibbonText = e.target.value; drawStudioCanvas(canvasEl); }
                 })
               ]),
@@ -3499,7 +3681,7 @@
                 }),
                 el('button', {
                   type: 'button', className: 'btn btn-soft',
-                  text: '💾 Ürüne & Vitrine Kaydet',
+                  text: '💾 Kapak Fotoğrafı Yap',
                   onclick: async function () {
                     var p = getStudioProduct();
                     if (!p) { showToast('Önce Kart 1\'den katalog ürünü seçin.'); return; }
@@ -3517,7 +3699,41 @@
                       if (uploaded.vitrinUrl) p.vitrin_foto_url = uploaded.vitrinUrl;
                       await hydrateSignedUrls([uploaded.fotoPath]);
                       renderProducts();
-                      showToast(p.ad + ' fotoğrafı panele ve vitrine kaydedildi!');
+                      showToast(p.ad + ' kapak fotoğrafı güncellendi!');
+                    } catch (err) {
+                      showToast('Yükleme hatası: ' + (err && err.message ? err.message : 'Bilinmiyor'));
+                    }
+                  }
+                }),
+                el('button', {
+                  type: 'button', className: 'btn btn-soft',
+                  text: '➕ Galeriye Ekle',
+                  onclick: async function () {
+                    var p = getStudioProduct();
+                    if (!p) { showToast('Önce Kart 1\'den katalog ürünü seçin.'); return; }
+                    if (!state.studioRawDataUrl) { showToast('Önce bir fotoğraf yükleyin.'); return; }
+                    await drawStudioCanvas(canvasEl);
+                    var blob = await new Promise(function (resolve) { canvasEl.toBlob(resolve, 'image/jpeg', 0.85); });
+                    if (!blob) { showToast('Görsel hazırlanamadı.'); return; }
+                    try {
+                      var uploaded = await uploadProductPhotoBothBuckets(p.id + '_g', blob);
+                      if (!p.foto_path) {
+                        var u1 = { foto_path: uploaded.fotoPath, updated_at: new Date().toISOString() };
+                        if (uploaded.vitrinUrl) u1.vitrin_foto_url = uploaded.vitrinUrl;
+                        var pr1 = await sb.from('products').update(u1).eq('id', p.id);
+                        if (pr1.error) throw pr1.error;
+                        p.foto_path = uploaded.fotoPath;
+                        if (uploaded.vitrinUrl) p.vitrin_foto_url = uploaded.vitrinUrl;
+                      } else {
+                        var nextEk = Array.isArray(p.ek_fotolar) ? p.ek_fotolar.slice() : [];
+                        nextEk.push({ foto_path: uploaded.fotoPath, vitrin_foto_url: uploaded.vitrinUrl || '' });
+                        var pr2 = await sb.from('products').update({ ek_fotolar: nextEk, updated_at: new Date().toISOString() }).eq('id', p.id);
+                        if (pr2.error) throw pr2.error;
+                        p.ek_fotolar = nextEk;
+                      }
+                      await hydrateSignedUrls([uploaded.fotoPath]);
+                      renderProducts();
+                      showToast(p.ad + ' galerisine eklendi!');
                     } catch (err) {
                       showToast('Yükleme hatası: ' + (err && err.message ? err.message : 'Bilinmiyor'));
                     }
@@ -3548,7 +3764,7 @@
                   state.studioCapMsgType = 'info';
                   renderStudio();
                   try {
-                    var bList = p ? Object.keys(p.bedenler || {}).filter(function (b) { return Number(p.bedenler[b]) > 0; }).join(', ') : '';
+                    var bList = p ? sortSizeKeys(Object.keys(p.bedenler || {}).filter(function (b) { return Number(p.bedenler[b]) > 0; })).join(', ') : '';
                     var fiyat = p ? (Number(p.satis) > 0 ? p.satis : p.onerilen_satis) : '';
                     var r = await callGeminiStudio({
                       action: 'caption',
@@ -3708,7 +3924,7 @@
             el('div', { className: 'card', style: 'margin-top:12px;' }, [
               el('h2', { text: 'Canlı Kâr & Trendyol Hesaplayıcı' }),
               el('div', { className: 'subtabs' }, [
-                el('button', { type: 'button', className: 'btn btn-sm ' + (state.calcMode === 'ig' ? 'btn-primary' : ''), text: 'Instagram / Elden', onclick: function () { state.calcMode = 'ig'; renderGuide(); } }),
+                el('button', { type: 'button', className: 'btn btn-sm ' + (state.calcMode === 'ig' ? 'btn-primary' : ''), text: 'Instagram / DM', onclick: function () { state.calcMode = 'ig'; renderGuide(); } }),
                 el('button', { type: 'button', className: 'btn btn-sm ' + (state.calcMode === 'ty' ? 'btn-primary' : ''), text: 'Trendyol Simülatörü', onclick: function () { state.calcMode = 'ty'; renderGuide(); } })
               ]),
               el('div', { className: 'form-grid' }, [
@@ -3769,7 +3985,7 @@
                 el('ul', {}, [
                   el('li', { text: 'Üçüncü taraf tescilli marka isimlerini gönderi/etiket/caption içinde asla kullanmayın.' }),
                   el('li', { text: 'Ana vitrin %100 kadın odaklı kalsın; çocuk ve erkek pijamaları WhatsApp Business Kataloğa taşıyın.' }),
-                  el('li', { text: 'Buca & İzmir lokal etiketleri ve "aynı gün elden teslim" vurgusunu kullanın.' }),
+                  el('li', { text: 'Gizli paketleme ve Türkiye geneli indirimli sabit kargo avantajını öne çıkarın.' }),
                   el('li', { text: '14 Şubat için şık kraft kutularda "Erkeklere Hazır Gizli Hediye Kutusu" çıkarın.' })
                 ])
               ])
@@ -3794,9 +4010,10 @@
           ]));
         } else {
           var logos = [
-            { title: 'Koyu Logo (Açık Zemin Flatlay)', file: './assets/asmin_logo_koyu.png', bg: 'light' },
-            { title: 'Açık Logo (Koyu / Reels Kapağı)', file: './assets/asmin_logo_acik.png', bg: 'dark' },
-            { title: 'Yuvarlak Rozet (WhatsApp / Etiket)', file: './assets/asmin_rozet_yuvarlak.png', bg: 'light' }
+            { title: 'Resmi Marka Logosu (Asmin Rozet • Şeffaf PNG)', file: './assets/asmin_marka_rozet.png', bg: 'light' },
+            { title: 'Koyu Yazı Logo (Açık Zemin Flatlay)', file: './assets/asmin_logo_koyu.png', bg: 'light' },
+            { title: 'Açık Yazı Logo (Koyu / Reels Kapağı)', file: './assets/asmin_logo_acik.png', bg: 'dark' },
+            { title: 'Küçük Rozet (WhatsApp / Etiket)', file: './assets/asmin_rozet_yuvarlak.png', bg: 'light' }
           ];
           clearAndAppend(body, el('div', { className: 'cards-grid three' }, logos.map(function (lg) {
             return el('div', { className: 'card' }, [
@@ -3809,51 +4026,179 @@
       }
 
       /* ---------- MODALS ---------- */
+      function openCategoriesModal() {
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
+        renderCategoriesModal('');
+        document.getElementById('dlgCategories').showModal();
+      }
+
+      function renderCategoriesModal(confirmDelCat) {
+        var wrap = document.getElementById('categoriesBody');
+        if (!wrap) return;
+        var list = getCategories();
+        var counts = {};
+        state.urunler.forEach(function (u) {
+          var k = String(u.kategori || '').trim();
+          counts[k] = (counts[k] || 0) + 1;
+        });
+
+        var newIn = el('input', {
+          type: 'text', placeholder: 'Yeni kategori adı (ör. Gecelik, Sabahlık)', style: 'flex:1;min-width:140px;'
+        });
+        var addBtn = el('button', {
+          type: 'button', className: 'btn btn-primary', text: '+ Ekle',
+          onclick: async function () {
+            var name = newIn.value.trim();
+            if (!name) { showToast('Kategori adı yazın.'); return; }
+            var exists = list.some(function (c) { return c.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'); });
+            if (exists) { showToast('Bu kategori zaten mevcut.'); return; }
+            var nextCats = list.concat([name]);
+            var nextCfg = Object.assign({}, state.config, { kategoriler: nextCats });
+            var res = await sb.from('app_settings').upsert({ key: 'config', value: nextCfg, updated_at: new Date().toISOString() });
+            if (res.error) { showToast('Eklenemedi: ' + res.error.message); return; }
+            state.config = nextCfg;
+            renderCategoryChips();
+            renderCategoriesModal('');
+            showToast('Kategori eklendi: ' + name);
+          }
+        });
+
+        var rows = list.map(function (c) {
+          var cnt = counts[c] || 0;
+          var isConfirm = confirmDelCat === c;
+          return el('div', { className: 'cat-mgr-row' }, [
+            el('div', { style: 'min-width:0;flex:1;' }, [
+              el('strong', { style: 'font-size:13.5px;display:block;', text: c }),
+              el('span', { style: 'font-size:11.5px;color:var(--muted);', text: cnt + ' ürün' })
+            ]),
+            isConfirm ? el('div', { style: 'display:flex;gap:4px;' }, [
+              el('button', {
+                type: 'button', className: 'btn btn-sm btn-danger', text: 'Sil!',
+                onclick: async function () {
+                  if (list.length <= 1) { showToast('En az 1 kategori kalmalıdır.'); return; }
+                  var nextCats = list.filter(function (x) { return x !== c; });
+                  var nextCfg = Object.assign({}, state.config, { kategoriler: nextCats });
+                  var res = await sb.from('app_settings').upsert({ key: 'config', value: nextCfg, updated_at: new Date().toISOString() });
+                  if (res.error) { showToast('Silinemedi: ' + res.error.message); return; }
+                  state.config = nextCfg;
+                  if (state.aktifKategori === c) state.aktifKategori = 'Tümü';
+                  renderCategoryChips();
+                  renderProducts();
+                  renderCategoriesModal('');
+                  showToast('Kategori kaldırıldı: ' + c + (cnt ? ' (mevcut ürün etiketleri korunur)' : ''));
+                }
+              }),
+              el('button', { type: 'button', className: 'btn btn-sm', text: 'İptal', onclick: function () { renderCategoriesModal(''); } })
+            ]) : el('button', {
+              type: 'button', className: 'btn btn-sm btn-danger-outline',
+              disabled: list.length <= 1,
+              text: '✕ Sil',
+              onclick: function () {
+                if (cnt > 0) renderCategoriesModal(c);
+                else {
+                  var nextCats = list.filter(function (x) { return x !== c; });
+                  var nextCfg = Object.assign({}, state.config, { kategoriler: nextCats });
+                  sb.from('app_settings').upsert({ key: 'config', value: nextCfg, updated_at: new Date().toISOString() }).then(function (res) {
+                    if (res.error) { showToast('Silinemedi: ' + res.error.message); return; }
+                    state.config = nextCfg;
+                    if (state.aktifKategori === c) state.aktifKategori = 'Tümü';
+                    renderCategoryChips();
+                    renderCategoriesModal('');
+                    showToast('Kategori silindi: ' + c);
+                  });
+                }
+              }
+            })
+          ]);
+        });
+
+        clearAndAppend(wrap, [
+          el('p', { style: 'font-size:12.5px;color:var(--muted);margin-top:0;', text: 'Stok ve fiş taramada kullanılacak kategorileri ekleyebilir veya silebilirsiniz. Ürünü olan bir kategori silinirse mevcut ürünlerin etiketi silinmez.' }),
+          el('div', { style: 'display:flex;gap:8px;margin-bottom:12px;' }, [newIn, addBtn]),
+          el('div', { style: 'display:flex;flex-direction:column;gap:6px;' }, rows)
+        ]);
+      }
+
       function renderProductPhotoField() {
         var wrap = document.getElementById('pFotoWrap');
         if (!wrap) return;
-        clearAndAppend(wrap, buildImagePicker({
-          buttonText: '📷 Ürün Fotoğrafı Seç (Kamera / Galeri)',
-          dataUrl: state.pendingPhotoPreviewUrl,
-          fileName: state.pendingPhotoName || 'urun.jpg',
-          fileKb: state.pendingPhotoKb || 0,
-          onFile: async function (f) {
-            try {
-              var blob = await compressToBlob(f, 800);
-              var dataUrl = await new Promise(function (resolve, reject) {
-                var fr = new FileReader();
-                fr.onload = function () { resolve(fr.result); };
-                fr.onerror = reject;
-                fr.readAsDataURL(blob);
-              });
-              state.pendingPhotoFile = blob;
-              state.pendingPhotoPreviewUrl = dataUrl;
-              state.pendingPhotoName = f.name || 'urun.jpg';
-              state.pendingPhotoKb = Math.round(blob.size / 1024);
-              state.productPhotoRemoved = false;
-              renderProductPhotoField();
-            } catch (err) {
-              showToast('Fotoğraf okunamadı.');
+        var multiIn = el('input', {
+          type: 'file', accept: 'image/*', multiple: true, style: 'display:none;',
+          onchange: async function (e) {
+            var files = Array.prototype.slice.call(e.target.files || []);
+            e.target.value = '';
+            for (var i = 0; i < files.length; i++) {
+              var f = files[i];
+              try {
+                var blob = await compressToBlob(f, 800);
+                var dataUrl = await new Promise(function (resolve, reject) {
+                  var fr = new FileReader();
+                  fr.onload = function () { resolve(fr.result); };
+                  fr.onerror = reject;
+                  fr.readAsDataURL(blob);
+                });
+                state.productGalleryDraft.push({
+                  foto_path: '',
+                  vitrin_foto_url: '',
+                  previewUrl: dataUrl,
+                  blob: blob,
+                  name: f.name || ('foto_' + (state.productGalleryDraft.length + 1) + '.jpg'),
+                  isNew: true
+                });
+              } catch (err) {
+                showToast('Okunamadı: ' + (f.name || 'dosya'));
+              }
             }
-          },
-          onClear: function () {
-            state.pendingPhotoFile = null;
-            state.pendingPhotoPreviewUrl = '';
-            state.pendingPhotoName = '';
-            state.pendingPhotoKb = 0;
-            state.productPhotoRemoved = true;
             renderProductPhotoField();
           }
-        }));
+        });
+
+        var cards = state.productGalleryDraft.map(function (item, idx) {
+          var isCover = idx === 0;
+          return el('div', { className: 'gallery-card' + (isCover ? ' cover' : '') }, [
+            el('img', { src: item.previewUrl || item.vitrin_foto_url || './assets/asmin_rozet_yuvarlak.png', alt: item.name || 'Ürün görseli' }),
+            el('div', { className: 'gallery-actions' }, [
+              isCover
+                ? el('span', { className: 'badge badge-ok', style: 'flex:1;justify-content:center;font-size:10px;padding:2px 4px;', text: '★ Kapak' })
+                : el('button', {
+                    type: 'button', className: 'btn btn-sm btn-soft', text: '★ Kapak',
+                    onclick: function () {
+                      var mv = state.productGalleryDraft.splice(idx, 1)[0];
+                      state.productGalleryDraft.unshift(mv);
+                      renderProductPhotoField();
+                    }
+                  }),
+              el('button', {
+                type: 'button', className: 'btn btn-sm btn-danger-outline', text: '✕',
+                'aria-label': 'Fotoğrafı kaldır',
+                onclick: function () {
+                  var rem = state.productGalleryDraft.splice(idx, 1)[0];
+                  if (rem && rem.foto_path) state.productRemovedPaths.push(rem.foto_path);
+                  renderProductPhotoField();
+                }
+              })
+            ])
+          ]);
+        });
+
+        clearAndAppend(wrap, [
+          multiIn,
+          cards.length ? el('div', { className: 'gallery-grid' }, cards) : null,
+          el('button', {
+            type: 'button', className: 'btn btn-soft btn-block',
+            text: cards.length ? '➕ Galeriye Daha Fazla Fotoğraf Ekle' : '📷 Fotoğraf Seç (Tekli / Çoklu)',
+            onclick: function () { multiIn.click(); }
+          })
+        ]);
       }
 
       function renderProductSizesEditor() {
         var wrap = document.getElementById('pBedenlerWrap');
         if (!wrap) return;
-        var keys = Object.keys(state.productDraftSizes || {});
+        var keys = sortSizeKeys(Object.keys(state.productDraftSizes || {}));
         if (!keys.length) {
-          state.productDraftSizes = { 'Tek Beden': 0 };
-          keys = ['Tek Beden'];
+          state.productDraftSizes = { Standart: 0 };
+          keys = ['Standart'];
         }
         var totalBadge = el('span', { className: 'badge badge-info', text: 'Toplam: ' + sumSizes(state.productDraftSizes) + ' ad' });
         var grid = el('div', { className: 'size-edit-grid' }, keys.map(function (k) {
@@ -3947,9 +4292,14 @@
                 try {
                   var delRes = await sb.from('products').delete().eq('id', existing.id);
                   if (delRes.error) throw delRes.error;
-                  if (existing.foto_path) {
-                    try { await sb.storage.from(BUCKET).remove([existing.foto_path]); } catch (e1) {}
-                    try { await sb.storage.from(PUBLIC_BUCKET).remove([existing.foto_path]); } catch (e2) {}
+                  var delPaths = [];
+                  if (existing.foto_path) delPaths.push(existing.foto_path);
+                  if (Array.isArray(existing.ek_fotolar)) {
+                    existing.ek_fotolar.forEach(function (ef) { if (ef && ef.foto_path) delPaths.push(ef.foto_path); });
+                  }
+                  if (delPaths.length) {
+                    try { await sb.storage.from(BUCKET).remove(delPaths); } catch (e1) {}
+                    try { await sb.storage.from(PUBLIC_BUCKET).remove(delPaths); } catch (e2) {}
                   }
                   if (state.studioProductId === existing.id) state.studioProductId = '';
                   state.productDeleteConfirm = false;
@@ -3979,28 +4329,51 @@
 
       function openProductModal(u) {
         if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
-        state.pendingPhotoFile = null;
-        state.productPhotoRemoved = false;
+        state.productGalleryDraft = [];
+        state.productRemovedPaths = [];
         state.productDeleteConfirm = false;
         state.productDeleting = false;
+        var catSel = document.getElementById('pKategori');
+        clearAndAppend(catSel, getCategories().map(function (c) { return el('option', { value: c, text: c }); }));
         if (u) {
           document.getElementById('dlgProductTitle').textContent = 'Ürünü Düzenle';
           document.getElementById('pId').value = u.id;
           document.getElementById('pAd').value = u.ad;
           document.getElementById('pKod').value = u.kod;
           document.getElementById('pDepo').value = u.depo_notu || '';
-          document.getElementById('pKategori').value = u.kategori;
+          catSel.value = u.kategori;
           document.getElementById('pPaket').value = u.paket_tipi || 'kucuk_kutu';
           document.getElementById('pAlis').value = u.alis;
           document.getElementById('pSatis').value = u.satis;
-          document.getElementById('pBedenTipi').value = u.beden_tipi || 'S-M-L-XL';
-          document.getElementById('pKanal').value = u.kanal || 'Instagram + WhatsApp';
+          var btSel = document.getElementById('pBedenTipi');
+          btSel.value = BEDEN_SABLON[u.beden_tipi] ? u.beden_tipi : 'S-M-L-XL';
+          document.getElementById('pKanal').value = (u.kanal === 'Yalnızca WhatsApp') ? 'Yalnızca WhatsApp' : 'Instagram + WhatsApp';
           document.getElementById('pUyari').value = u.uyari || '';
           document.getElementById('pVitrinAcik').checked = (u.vitrin_acik !== false);
-          state.productDraftSizes = Object.assign({}, u.bedenler || BEDEN_SABLON[u.beden_tipi] || { 'Tek Beden': 0 });
-          state.pendingPhotoPreviewUrl = u.foto_path ? (state.photoUrls[u.foto_path] || u.vitrin_foto_url || '') : '';
-          state.pendingPhotoName = u.foto_path ? u.foto_path.split('/').pop() : '';
-          state.pendingPhotoKb = 0;
+          state.productDraftSizes = Object.assign({}, u.bedenler || BEDEN_SABLON[u.beden_tipi] || { Standart: 0 });
+          if (u.foto_path) {
+            state.productGalleryDraft.push({
+              foto_path: u.foto_path,
+              vitrin_foto_url: u.vitrin_foto_url || '',
+              previewUrl: state.photoUrls[u.foto_path] || u.vitrin_foto_url || '',
+              blob: null,
+              name: u.foto_path.split('/').pop(),
+              isNew: false
+            });
+          }
+          if (Array.isArray(u.ek_fotolar)) {
+            u.ek_fotolar.forEach(function (ef) {
+              if (!ef || (!ef.foto_path && !ef.vitrin_foto_url)) return;
+              state.productGalleryDraft.push({
+                foto_path: ef.foto_path || '',
+                vitrin_foto_url: ef.vitrin_foto_url || '',
+                previewUrl: (ef.foto_path && state.photoUrls[ef.foto_path]) || ef.vitrin_foto_url || '',
+                blob: null,
+                name: ef.foto_path ? ef.foto_path.split('/').pop() : 'ek_foto.jpg',
+                isNew: false
+              });
+            });
+          }
         } else {
           document.getElementById('dlgProductTitle').textContent = 'Yeni Ürün Ekle';
           document.getElementById('formProduct').reset();
@@ -4008,9 +4381,6 @@
           document.getElementById('pKod').value = getNextProductCode();
           document.getElementById('pVitrinAcik').checked = true;
           state.productDraftSizes = Object.assign({}, BEDEN_SABLON[document.getElementById('pBedenTipi').value] || BEDEN_SABLON['S-M-L-XL']);
-          state.pendingPhotoPreviewUrl = '';
-          state.pendingPhotoName = '';
-          state.pendingPhotoKb = 0;
         }
         renderProductPhotoField();
         renderProductSizesEditor();
@@ -4117,7 +4487,8 @@
               action: 'parse_receipt',
               imageBase64: stripDataUrlPrefix(q.dataUrl),
               mimeType: q.mime,
-              extraNote: state.receiptNote
+              extraNote: state.receiptNote,
+              categories: getCategories()
             });
             if (r.ok && r.data && Array.isArray(r.data.items)) {
               q.status = 'done';
@@ -4130,8 +4501,8 @@
                 var matchedProd = matchId ? state.urunler.find(function (u) { return u.id === matchId; }) : null;
                 var bt = BEDEN_SABLON[it.bedenTipi] ? it.bedenTipi : defaultSizeTypeForCategory(it.category);
                 var keys = (matchedProd && matchedProd.bedenler && Object.keys(matchedProd.bedenler).length)
-                  ? Object.keys(matchedProd.bedenler)
-                  : Object.keys(BEDEN_SABLON[bt] || { 'Tek Beden': 1 });
+                  ? sortSizeKeys(Object.keys(matchedProd.bedenler))
+                  : sortSizeKeys(Object.keys(BEDEN_SABLON[bt] || { Standart: 1 }));
                 var qty = Math.max(1, Math.round(Number(it.quantity) || 1));
                 state.receiptItems.push({
                   _rowId: 'ri_' + Date.now() + '_' + i + '_' + idx,
@@ -4192,7 +4563,7 @@
             var distTotal = sumSizes(dist);
             if (distTotal <= 0) {
               var fbKeys = Object.keys(dist);
-              if (!fbKeys.length) fbKeys = Object.keys(BEDEN_SABLON[it.bedenTipi] || { 'Tek Beden': 1 });
+              if (!fbKeys.length) fbKeys = Object.keys(BEDEN_SABLON[it.bedenTipi] || { Standart: 1 });
               dist = distributeQuantity(Math.max(1, Number(it.quantity) || 1), fbKeys);
               distTotal = sumSizes(dist);
             }
@@ -4381,7 +4752,7 @@
             text: 'Seçili: ' + tInit.selCount + ' kalem • ' + tInit.qtySum + ' adet • Canlı Toplam: ' + fmtTL(tInit.costSum)
           }));
 
-          var catList = ['Fantezi', 'Sütyen Takımları', 'Kadın Pijama', 'Çocuk Pijama', 'Setler', 'Külot', 'Mayokini'];
+          var catList = getCategories();
           var sizeTypes = Object.keys(BEDEN_SABLON);
 
           state.receiptItems.forEach(function (it, idx) {
@@ -4395,7 +4766,7 @@
                 updateReceiptSummaryBar();
               }
             });
-            var sizeKeys = Object.keys(it._bedenler || BEDEN_SABLON[it.bedenTipi] || { 'Tek Beden': 1 });
+            var sizeKeys = sortSizeKeys(Object.keys(it._bedenler || BEDEN_SABLON[it.bedenTipi] || { Standart: 1 }));
 
             nodes.push(el('div', { className: 'card', style: 'padding:10px;margin-bottom:8px;background:var(--bg);' }, [
               el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;' }, [
@@ -4451,8 +4822,8 @@
                       it._matchId = e.target.value;
                       var matched = it._matchId ? state.urunler.find(function (u) { return u.id === it._matchId; }) : null;
                       var nextKeys = (matched && matched.bedenler && Object.keys(matched.bedenler).length)
-                        ? Object.keys(matched.bedenler)
-                        : Object.keys(BEDEN_SABLON[it.bedenTipi] || { 'Tek Beden': 1 });
+                        ? sortSizeKeys(Object.keys(matched.bedenler))
+                        : sortSizeKeys(Object.keys(BEDEN_SABLON[it.bedenTipi] || { Standart: 1 }));
                       it._bedenler = distributeQuantity(it.quantity || 1, nextKeys);
                       renderReceiptModal();
                     }
@@ -4465,7 +4836,7 @@
                   el('select', {
                     onchange: function (e) {
                       it.bedenTipi = e.target.value;
-                      it._bedenler = distributeQuantity(it.quantity || 1, Object.keys(BEDEN_SABLON[it.bedenTipi] || { 'Tek Beden': 1 }));
+                      it._bedenler = distributeQuantity(it.quantity || 1, Object.keys(BEDEN_SABLON[it.bedenTipi] || { Standart: 1 }));
                       renderReceiptModal();
                     }
                   }, sizeTypes.map(function (bt) {
@@ -4620,7 +4991,7 @@
       function populateOrderSizes() {
         var u = state.urunler.find(function (x) { return x.id === document.getElementById('oUrun').value; });
         if (!u) return;
-        clearAndAppend(document.getElementById('oBeden'), Object.keys(u.bedenler || {}).map(function (b) {
+        clearAndAppend(document.getElementById('oBeden'), sortSizeKeys(Object.keys(u.bedenler || {})).map(function (b) {
           return el('option', { value: b, text: b + ' (Stok: ' + (u.bedenler[b] || 0) + ')' });
         }));
         document.getElementById('oPaket').value = u.paket_tipi || 'kucuk_kutu';
@@ -4754,21 +5125,45 @@
         });
       });
 
+      function openLedgerModal(entry) {
+        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
+        var form = document.getElementById('formLedger');
+        var toLocalInput = function (iso) {
+          var d = iso ? new Date(iso) : new Date();
+          if (isNaN(d.getTime())) d = new Date();
+          var pad = function (n) { return String(n).padStart(2, '0'); };
+          return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        };
+        if (entry) {
+          document.getElementById('dlgLedgerTitle').textContent = 'Kasa Hareketi Düzenle';
+          document.getElementById('kId').value = entry.id;
+          document.getElementById('kTip').value = entry.tip || 'gider_diger';
+          document.getElementById('kKanal').value = entry.kanal || 'Ortak 1 - Nakit';
+          document.getElementById('kTutar').value = String(entry.tutar || 0);
+          document.getElementById('kAciklama').value = entry.aciklama || '';
+          document.getElementById('kTarih').value = toLocalInput(entry.tarih);
+        } else {
+          form.reset();
+          document.getElementById('dlgLedgerTitle').textContent = 'Kasa Hareketi Ekle';
+          document.getElementById('kId').value = '';
+          document.getElementById('kTarih').value = toLocalInput();
+        }
+        document.getElementById('dlgLedger').showModal();
+      }
+
       document.getElementById('searchInput').addEventListener('input', function (e) { state.arama = e.target.value; renderProducts(); });
       document.getElementById('sortSelect').addEventListener('change', function (e) { state.siralama = e.target.value; renderProducts(); });
+      document.getElementById('btnCategories').addEventListener('click', openCategoriesModal);
       document.getElementById('btnNewProduct').addEventListener('click', function () { openProductModal(null); });
       document.getElementById('btnNewOrder').addEventListener('click', openOrderModal);
-      document.getElementById('btnNewLedger').addEventListener('click', function () {
-        if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
-        document.getElementById('dlgLedger').showModal();
-      });
+      document.getElementById('btnNewLedger').addEventListener('click', function () { openLedgerModal(null); });
 
       ['pAlis', 'pSatis', 'pPaket'].forEach(function (fid) {
         document.getElementById(fid).addEventListener('input', updateProductProfitPreview);
         document.getElementById(fid).addEventListener('change', updateProductProfitPreview);
       });
       document.getElementById('pBedenTipi').addEventListener('change', function (e) {
-        var tpl = BEDEN_SABLON[e.target.value] || { 'Tek Beden': 1 };
+        var tpl = BEDEN_SABLON[e.target.value] || { Standart: 1 };
         state.productDraftSizes = Object.assign({}, tpl);
         renderProductSizesEditor();
       });
@@ -4789,26 +5184,33 @@
         btn.disabled = true; btn.textContent = 'Kaydediliyor...';
         try {
           var existing = state.urunler.find(function (x) { return x.id === id; });
-          var fotoPath = existing ? (existing.foto_path || '') : '';
-          var vitrinFotoUrl = existing ? (existing.vitrin_foto_url || '') : '';
-          if (state.pendingPhotoFile) {
-            var blob = state.pendingPhotoFile;
-            var upRes = await uploadProductPhotoBothBuckets(id, blob);
-            fotoPath = upRes.fotoPath;
-            if (upRes.vitrinUrl) vitrinFotoUrl = upRes.vitrinUrl;
-            await hydrateSignedUrls([fotoPath]);
-          } else if (state.productPhotoRemoved && existing && existing.foto_path) {
-            try { await sb.storage.from(BUCKET).remove([existing.foto_path]); } catch (e1) {}
-            try { await sb.storage.from(PUBLIC_BUCKET).remove([existing.foto_path]); } catch (e2) {}
-            fotoPath = '';
-            vitrinFotoUrl = '';
+          var uploadedEntries = [];
+          var newPaths = [];
+          for (var gi = 0; gi < (state.productGalleryDraft || []).length; gi++) {
+            var gItem = state.productGalleryDraft[gi];
+            if (gItem.blob) {
+              var upRes = await uploadProductPhotoBothBuckets(id + '_' + gi, gItem.blob);
+              uploadedEntries.push({ foto_path: upRes.fotoPath, vitrin_foto_url: upRes.vitrinUrl || '' });
+              newPaths.push(upRes.fotoPath);
+            } else if (gItem.foto_path || gItem.vitrin_foto_url) {
+              uploadedEntries.push({ foto_path: gItem.foto_path || '', vitrin_foto_url: gItem.vitrin_foto_url || '' });
+            }
           }
+          if (newPaths.length) await hydrateSignedUrls(newPaths);
+          if (state.productRemovedPaths && state.productRemovedPaths.length) {
+            try { await sb.storage.from(BUCKET).remove(state.productRemovedPaths); } catch (e1) {}
+            try { await sb.storage.from(PUBLIC_BUCKET).remove(state.productRemovedPaths); } catch (e2) {}
+          }
+          var fotoPath = uploadedEntries.length ? uploadedEntries[0].foto_path : '';
+          var vitrinFotoUrl = uploadedEntries.length ? uploadedEntries[0].vitrin_foto_url : '';
+          var ekFotolar = uploadedEntries.length > 1 ? uploadedEntries.slice(1) : [];
+
           var bTip = document.getElementById('pBedenTipi').value;
           var cleanSizes = {};
           Object.keys(state.productDraftSizes || {}).forEach(function (k) {
             cleanSizes[k] = Math.max(0, Math.round(Number(state.productDraftSizes[k]) || 0));
           });
-          if (!Object.keys(cleanSizes).length) cleanSizes = Object.assign({}, BEDEN_SABLON[bTip] || { 'Tek Beden': 0 });
+          if (!Object.keys(cleanSizes).length) cleanSizes = Object.assign({}, BEDEN_SABLON[bTip] || { Standart: 0 });
           var payload = {
             id: id,
             kod: kod,
@@ -4825,6 +5227,7 @@
             etiket: existing ? existing.etiket : '',
             uyari: document.getElementById('pUyari').value.trim(),
             foto_path: fotoPath,
+            ek_fotolar: ekFotolar,
             vitrin_acik: document.getElementById('pVitrinAcik').checked,
             vitrin_foto_url: vitrinFotoUrl,
             updated_at: new Date().toISOString()
@@ -4848,8 +5251,8 @@
         });
         document.getElementById(fid).addEventListener('input', updateOrderProfitPreview);
       });
-      document.getElementById('oKargoTuru').addEventListener('change', function (e) {
-        document.getElementById('oKargoMaliyet').value = e.target.value.indexOf('Elden') >= 0 ? '0' : String(state.config.varsayilanKargo || 110);
+      document.getElementById('oKargoTuru').addEventListener('change', function () {
+        document.getElementById('oKargoMaliyet').value = String(state.config.varsayilanKargo || 110);
         updateOrderProfitPreview();
       });
 
@@ -4926,22 +5329,27 @@
         if (!isAdmin()) { showToast('Yalnızca izleme yetkiniz var.'); return; }
         var btn = document.getElementById('btnSaveLedger');
         btn.disabled = true;
-        var res = await sb.from('ledger_entries').insert({
-          id: 'KSA-' + String(Date.now()).slice(-6),
-          tarih: new Date().toISOString(),
+        var editId = document.getElementById('kId').value.trim();
+        var dtVal = document.getElementById('kTarih').value;
+        var tarihIso = dtVal ? new Date(dtVal).toISOString() : new Date().toISOString();
+        var payload = {
+          tarih: tarihIso,
           tip: document.getElementById('kTip').value,
           kanal: document.getElementById('kKanal').value,
           tutar: Number(document.getElementById('kTutar').value) || 0,
-          aciklama: document.getElementById('kAciklama').value.trim(),
-          ilgili_id: ''
-        });
+          aciklama: document.getElementById('kAciklama').value.trim()
+        };
+        var res = editId
+          ? await sb.from('ledger_entries').update(payload).eq('id', editId)
+          : await sb.from('ledger_entries').insert(Object.assign({ id: 'KSA-' + String(Date.now()).slice(-6), ilgili_id: '' }, payload));
         btn.disabled = false;
         if (res.error) showToast('Hata: ' + res.error.message);
         else {
           document.getElementById('formLedger').reset();
+          document.getElementById('kId').value = '';
           document.getElementById('dlgLedger').close();
           await loadAllData();
-          showToast('Kasa hareketi eklendi.');
+          showToast(editId ? 'Kasa hareketi güncellendi, toplamlar yenilendi.' : 'Kasa hareketi eklendi.');
         }
       });
 
