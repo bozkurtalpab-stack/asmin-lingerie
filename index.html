@@ -1093,6 +1093,9 @@
         studioProductId: '',
         studioStyle: 'manken',
         studioCat: 'fantezi',
+        studioFabric: 'auto_lock',
+        studioShot: 'hero',
+        studioPromptMode: 'single',
         studioNote: '',
         studioRawDataUrl: '',
         studioRawMime: 'image/jpeg',
@@ -1113,10 +1116,6 @@
         studioGrade: null,
         studioCutoutDataUrl: '',
         studioCaptionRes: null,
-        studioCustomPrompt: null,
-        studioPromptBusy: false,
-        studioPromptMsg: '',
-        studioPromptMsgType: 'info',
         studioBusyImg: false,
         studioBusyCap: false,
         studioImgMsg: '',
@@ -1230,8 +1229,13 @@
 
       function inferStudioCat(kat) {
         var s = String(kat || '').toLocaleLowerCase('tr-TR');
-        if (s.indexOf('pijama') >= 0) return 'pijama';
-        if (s.indexOf('külot') >= 0 || s.indexOf('kulot') >= 0 || s.indexOf('set') >= 0) return 'kulot';
+        if (s.indexOf('çocuk') >= 0 || s.indexOf('cocuk') >= 0) return 'cocuk_pijama';
+        if (s.indexOf('pijama') >= 0) return 'kadin_pijama';
+        if (s.indexOf('sütyen') >= 0 || s.indexOf('sutyen') >= 0) return 'sutyen';
+        if (s.indexOf('mayo') >= 0) return 'mayokini';
+        if (s.indexOf('set') >= 0) return 'setler';
+        if (s.indexOf('külot') >= 0 || s.indexOf('kulot') >= 0) return 'kulot';
+        if (s.indexOf('kutu') >= 0) return 'kutu';
         return 'fantezi';
       }
 
@@ -1293,30 +1297,89 @@
         return res;
       }
 
-      function buildExternalPrompts(cat, style, customNote, product) {
-        var effectiveStyle = (style === 'editoryal_manken' && cat !== 'kulot') ? 'manken' : style;
-        var st = PROMPT_TEMPLATES[effectiveStyle] || PROMPT_TEMPLATES.manken;
-        var enBase = (st.en && (st.en[cat] || st.en.fantezi)) || '';
-        var trBase = (st.tr && (st.tr[cat] || st.tr.fantezi)) || '';
-        var prodName = (product && product.ad) ? String(product.ad).trim() : '';
-        var note = String(customNote || '').trim();
-        var enExtra = '';
-        var trExtra = '';
-        if (prodName) {
-          enExtra += ' Product reference: ' + prodName + '.';
-          trExtra += ' Ürün: ' + prodName + '.';
+      function buildLockedPrompt(opts) {
+        var catKey = STUDIO_CATEGORIES[opts.cat] ? opts.cat : 'fantezi';
+        var fabricKey = FABRIC_LOCKS[opts.fabric] ? opts.fabric : 'auto_lock';
+        var shotKey = SHOT_PURPOSES[opts.shot] ? opts.shot : 'hero';
+        var effectiveStyle = (opts.style === 'editoryal_manken' && catKey !== 'kulot') ? 'manken' : (PROMPT_TEMPLATES[opts.style] ? opts.style : 'manken');
+
+        var catObj = STUDIO_CATEGORIES[catKey];
+        var fabObj = FABRIC_LOCKS[fabricKey];
+        var shotObj = SHOT_PURPOSES[shotKey];
+        var stObj = PROMPT_TEMPLATES[effectiveStyle];
+        var prodName = (opts.product && opts.product.ad) ? String(opts.product.ad).trim() : '';
+        var note = String(opts.customNote || '').trim();
+
+        var sceneEn = '';
+        var sceneTr = '';
+        if (shotKey === 'detail') {
+          sceneEn = shotObj.en;
+          sceneTr = shotObj.tr;
+        } else if (shotKey === 'unboxing') {
+          sceneEn = shotObj.en;
+          sceneTr = shotObj.tr;
+        } else if (shotKey === 'lifestyle') {
+          sceneEn = shotObj.en + ' ' + stObj.stageEn + ' ' + catObj.lifestyleEn + '.';
+          sceneTr = shotObj.tr + ' ' + stObj.stageTr + ' ' + catObj.lifestyleTr + '.';
+        } else {
+          sceneEn = shotObj.en + ' ' + stObj.stageEn;
+          sceneTr = shotObj.tr + ' ' + stObj.stageTr;
         }
-        if (note) {
-          enExtra += ' Additional art direction: ' + note + '.';
-          trExtra += ' Ek istek: ' + note + '.';
-        }
+
+        var extraEn = (prodName ? ' Product reference: ' + prodName + '.' : '') + (note ? ' Additional art direction: ' + note + '.' : '');
+        var extraTr = (prodName ? ' Ürün: ' + prodName + '.' : '') + (note ? ' Ek istek: ' + note + '.' : '');
+
+        var antiGlossEn = (fabricKey === 'saten')
+          ? 'Avoid harsh plastic glare or unnatural mirror reflections.'
+          : 'Strictly NO artificial satin sheen, NO silk effect, NO plastic gloss, NO wet look.';
+        var antiGlossTr = (fabricKey === 'saten')
+          ? 'Yapay plastik parlama yok.'
+          : 'Asla yapay saten, ipek veya plastik parlaklık ekleme.';
+
+        var humanRuleEn = (effectiveStyle === 'editoryal_manken' && (shotKey === 'hero' || shotKey === 'lifestyle'))
+          ? 'Strict waist-to-upper-thigh headless commercial crop only; zero face, zero explicit posing.'
+          : 'No human model, no skin, no faces.';
+        var humanRuleTr = (effectiveStyle === 'editoryal_manken' && (shotKey === 'hero' || shotKey === 'lifestyle'))
+          ? 'Yalnızca bel-üst uyluk arası yüzsüz, sade ticari lookbook kadrajı; yüz veya kışkırtıcı poz yok.'
+          : 'İnsan manken, cilt veya yüz yok.';
+
+        var en = [
+          '[1. IMMUTABLE GARMENT LOCK]',
+          'Keep the exact ' + catObj.enItem + ' from the uploaded reference photo 100% unchanged: exact color hue, pattern, lace/print motif, stitching, straps, buttons, trims, and silhouette. ' + fabObj.en,
+          '',
+          '[2. SCENE, COMPOSITION & LIGHTING]',
+          sceneEn + extraEn + ' Vertical 4:5 portrait framing.',
+          '',
+          '[3. STRICT AVOID]',
+          'Do NOT alter garment design, fabric texture, color, or proportions. ' + antiGlossEn + ' ' + humanRuleEn + ' No text, no price tags, no logos, no watermarks, no harsh flash glare.'
+        ].join('\n');
+
+        var tr = [
+          '[1. DEĞİŞTİRİLEMEZ ÜRÜN KİLİDİ]',
+          'Yüklediğim referans fotoğraftaki ' + catObj.trItem + ' ürününü renk tonu, desen, dantel/baskı, dikiş, askı, düğme, biye ve kalıp olarak %100 birebir koru. ' + fabObj.tr,
+          '',
+          '[2. SAHNE, KADRAJ & IŞIK]',
+          sceneTr + extraTr + ' Dikey 4:5 portre kadraj.',
+          '',
+          '[3. KESİN YASAKLAR]',
+          'Tasarımı, kumaş dokusunu, rengi veya oranı değiştirme. ' + antiGlossTr + ' ' + humanRuleTr + ' Yazı, fiyat etiketi, logo, filigran ve sert flaş parlaması yok.'
+        ].join('\n');
+
         return {
+          shotKey: shotKey,
+          shotLabel: shotObj.shortLabel,
           styleKey: effectiveStyle,
-          en: (enBase + enExtra).trim(),
-          tr: (trBase + trExtra).trim(),
-          ipucu: st.ipucu || '',
-          warn: st.warn || ''
+          en: en,
+          tr: tr,
+          ipucu: stObj.ipucu || '',
+          warn: stObj.warn || ''
         };
+      }
+
+      function buildFourShotPack(opts) {
+        return ['hero', 'detail', 'lifestyle', 'unboxing'].map(function (sk) {
+          return buildLockedPrompt(Object.assign({}, opts, { shot: sk }));
+        });
       }
 
       function openProductInStudio(u) {
@@ -1328,8 +1391,6 @@
         }
         var fiyat = Number(u.satis) > 0 ? u.satis : u.onerilen_satis;
         state.studioRibbonText = (fiyat > 0 ? fmtTL(fiyat) + ' • ' : '') + '%100 Gizli Kargo';
-        state.studioCustomPrompt = null;
-        state.studioPromptMsg = '';
         state.studyoAlt = 'prompt';
         document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === 'studyo'); });
         document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.toggle('active', p.id === 'tab-studyo'); });
@@ -1569,104 +1630,196 @@
         'TÜRKPATENT üzerinden 25. ve 35. sınıf marka benzerlik sorgusu yap'
       ];
 
+      var STUDIO_CATEGORIES = {
+        fantezi: {
+          label: 'Fantezi',
+          enItem: 'delicate lace boutique garment',
+          trItem: 'fantezi iç giyim ürünü',
+          lifestyleEn: 'styled with understated ivory raw linen and a single dried botanical stem in a warm sunlit boutique suite',
+          lifestyleTr: 'sıcak gün ışığı alan krem butik ortamında sade ekru keten ve kuru çiçek eşliğinde'
+        },
+        sutyen: {
+          label: 'Sütyen Takımları',
+          enItem: 'structured bra and matching brief lingerie set',
+          trItem: 'sütyen takımı',
+          lifestyleEn: 'displayed with crisp cup structure and clean symmetry on a warm matte plaster surface with soft north-facing daylight',
+          lifestyleTr: 'kap formunu ve simetrisini koruyarak sıcak mat krem zeminde yumuşak kuzey pencere ışığında'
+        },
+        kadin_pijama: {
+          label: 'Kadın Pijama',
+          enItem: 'women pajama loungewear set',
+          trItem: 'kadın pijama takımı',
+          lifestyleEn: 'styled on crisp unbleached cotton bedding alongside a matte linen sleep mask, reading glasses, and an open book in soft morning window light',
+          lifestyleTr: 'kırışıksız ekru pamuk nevresim üzerinde mat keten göz bandı, gözlük ve açık kitapla yumuşak sabah ışığında'
+        },
+        cocuk_pijama: {
+          label: 'Çocuk Pijama',
+          enItem: 'children printed pajama set',
+          trItem: 'çocuk pijama takımı',
+          lifestyleEn: 'styled cheerfully on cozy off-white cotton bedding with a minimalist natural wooden toy and soft woven star cushion in bright warm morning daylight (zero adult props, zero perfume bottles)',
+          lifestyleTr: 'yumuşak ekru pamuklu çocuk yatağı üzerinde minimalist doğal ahşap oyuncak ve yıldız yastıkla aydınlık sıcak sabah ışığında (parfüm şişesi/yetişkin aksesuarı yok)'
+        },
+        setler: {
+          label: 'Setler',
+          enItem: 'coordinated multi-piece boutique homewear set',
+          trItem: 'kombin seti',
+          lifestyleEn: 'arranged neatly so every piece of the set is clearly visible together on warm raw linen with soft directional window daylight',
+          lifestyleTr: 'setin tüm parçaları net görünecek şekilde sıcak ham keten zeminde yumuşak yan gün ışığında'
+        },
+        kulot: {
+          label: 'Külot',
+          enItem: 'boutique brief / underwear item',
+          trItem: 'külot / alt giyim ürünü',
+          lifestyleEn: 'neatly arranged with crisp waist and trim detail on textured off-white raw cotton linen in soft overcast daylight',
+          lifestyleTr: 'bel lastiği ve dantel detayı net görünecek şekilde ekru ham pamuklu keten zeminde yumuşak gün ışığında'
+        },
+        mayokini: {
+          label: 'Mayokini',
+          enItem: 'women swimwear / monokini garment',
+          trItem: 'mayokini / plaj giyim ürünü',
+          lifestyleEn: 'styled on warm sand-toned woven linen beside a minimalist straw sun hat and pale travertine stone in bright natural summer daylight',
+          lifestyleTr: 'kum tonu doğal keten üzerinde minimalist hasır şapka ve açık traverten taşla parlak doğal yaz gün ışığında'
+        },
+        kutu: {
+          label: 'Kutu & Paket',
+          enItem: 'minimalist kraft boutique gift box packaging',
+          trItem: 'kraft hediye kutusu ve gizli paket',
+          lifestyleEn: 'arranged neatly on a warm travertine table with crisp ivory tissue paper, kraft crinkle fill, matte cotton grosgrain ribbon, and an opaque matte grey privacy mailer pouch beside it',
+          lifestyleTr: 'sıcak traverten masa üzerinde beyaz pelur, kırpık kağıt, mat pamuk kurdele ve içi görünmeyen opak gri gizli kargo poşetiyle birlikte'
+        }
+      };
+
+      var FABRIC_LOCKS = {
+        auto_lock: {
+          label: '🔒 Fotoğraftan Birebir Koru (Önerilen)',
+          en: 'Draw fabric type, surface finish (matte vs sheen), weave density, and tactile grain 100% strictly from the uploaded reference photo. Do NOT guess or substitute a different fabric; do NOT add artificial gloss, plastic smoothing, or synthetic satin shine.',
+          tr: 'Kumaş türünü, matlık/parlaklık düzeyini ve örgü dokusunu %100 yüklenen referans fotoğraftan birebir al. Kumaşı asla değiştirme, yapay parlaklık veya saten efekti ekleme.'
+        },
+        pamuk: {
+          label: 'Mat Pamuk / Penye',
+          en: 'Preserve strictly as natural breathable matte cotton jersey/interlock knit with visible soft matte fiber texture and natural gravity folds. Strictly NO satin, NO silk, NO glossy sheen, NO plastic reflection.',
+          tr: 'Ürünü kesinlikle doğal mat pamuk / penye dokusunda, görünür yumuşak lif yapısıyla koru. Asla saten, ipek veya parlak yüzey efekti ekleme.'
+        },
+        viskon: {
+          label: 'Yumuşak Viskon / Modal',
+          en: 'Preserve strictly as soft matte-finish viscose/modal knit with fluid natural drape and subtle tactile grain. Strictly NO glossy satin sheen or stiff plastic smoothing.',
+          tr: 'Ürünü yumuşak dökümlü mat viskon/modal kumaş dokusunda koru; yapay parlaklık veya sert plastik efekt ekleme.'
+        },
+        dantel: {
+          label: 'Dantel / İnce Tül',
+          en: 'Preserve the exact intricate lace motif, scalloped trim geometry, sheer mesh transparency level, and matte thread texture strictly from the reference photo. Do NOT invent new lace patterns or add plastic gloss.',
+          tr: 'Referans fotoğraftaki dantel motifini, kenar oyasını, tül transparanlığını ve mat iplik dokusunu birebir koru; deseni değiştirme veya parlaklaştırma.'
+        },
+        fitilli: {
+          label: 'Fitilli / Kaşkorse',
+          en: 'Preserve the exact vertical ribbed knit ridges with crisp micro-shadowing across the ribs and a natural matte finish. Strictly NO smooth satin sheen.',
+          tr: 'Ürünün dikey fitilli / kaşkorse örgü kanallarını ve mat doğal dokusunu net şekilde koru; yüzeyi düzleştirme veya parlatma.'
+        },
+        saten: {
+          label: 'Saten / İpek Dokulu',
+          en: 'Preserve the authentic soft liquid-drape woven satin finish from the reference photo with gentle diffused natural highlights (realistic fabric fold speculars, never harsh plastic glare).',
+          tr: 'Referans fotoğraftaki gerçek saten dökümünü ve yumuşak doğal ışık yansımasını koru (abartılı plastik parlama olmadan).'
+        },
+        pelus: {
+          label: 'Peluş / Kadife / Polar',
+          en: 'Preserve the rich tactile brushed plush/velvet/fleece pile texture with authentic soft fiber depth and directional matte nap. Do NOT flatten or smooth the surface.',
+          tr: 'Ürünün yumuşak peluş/kadife/polar hav dokusunu ve derinliğini birebir koru; yüzeyi pürüzsüzleştirme.'
+        },
+        mayo: {
+          label: 'Likralı Mayo Kumaşı',
+          en: 'Preserve the smooth matte-stretch swimwear elastane knit with crisp clean seam lines, exact cut-outs, and realistic tension drape. Strictly NO oily glare or wet look.',
+          tr: 'Ürünü mat esnek likralı mayo kumaşı dokusunda, temiz dikiş hatlarıyla koru; ıslak veya aşırı parlak efekt ekleme.'
+        }
+      };
+
+      var SHOT_PURPOSES = {
+        hero: {
+          label: '🎯 Vitrin Ana Görseli (Hero)',
+          shortLabel: '1) Vitrin Ana Karesi',
+          en: 'Commercial e-commerce hero packshot. The garment fills ~80% of the vertical 4:5 frame centered with clean breathing margins, crisp silhouette, zero distracting props, pure focus on product shape and true color. Shot on 50mm lens at f/5.6 for edge-to-edge sharpness with soft diffused studio key light and subtle natural contact shadow.',
+          tr: 'E-ticaret vitrin ana görseli: ürün dikey 4:5 kadrajın yaklaşık %80\'ini ortalı doldurur, dikkat dağıtan aksesuar yoktur; 50mm f/5.6 ile baştan uca net, yumuşak gün ışığı ve doğal temas gölgesi.'
+        },
+        detail: {
+          label: '🔍 Kumaş & Dikiş Makro Detay',
+          shortLabel: '2) Kumaş & Dikiş Detayı',
+          en: 'Close-up tactile macro detail e-commerce shot focusing tightly on the garment weave, lace edge, stitching, buttons/trims, and authentic material quality from the reference photo. Directional soft side daylight to reveal genuine fiber depth and craftsmanship. Shot on 90mm macro lens at f/5.6, tack-sharp focus across the textile plane, calm neutral cream background.',
+          tr: 'Kumaş, dantel, dikiş ve düğme/biye kalitesini gösteren yakın plan makro detay çekimi: yumuşak yan gün ışığıyla gerçek iplik dokusu net görünür, 90mm makro f/5.6, sade krem arka plan.'
+        },
+        lifestyle: {
+          label: '✨ Instagram Yaşam Tarzı',
+          shortLabel: '3) Instagram Yaşam Tarzı',
+          en: 'Editorial boutique lifestyle shot for Instagram 4:5 feed and Reels cover.',
+          tr: 'Instagram 4:5 gönderi ve Reels kapağı için kategoriye özel editoryal butik yaşam tarzı çekimi.'
+        },
+        unboxing: {
+          label: '🎁 Gizli Hediye Kutusu',
+          shortLabel: '4) Gizli Hediye Kutusu',
+          en: 'Ready-to-gift boutique unboxing presentation: the exact garment from the reference photo neatly folded and nestled inside an open minimalist kraft gift box lined with crisp ivory tissue paper, neutral kraft crinkle filler, and a matte cotton grosgrain ribbon accent on a warm beige travertine/wood surface. Soft diffused side daylight conveying discreet luxury packaging.',
+          tr: 'Hazır gizli hediye kutusu sunumu: referans fotoğraftaki ürün özenle katlanmış halde beyaz pelur, kırpık kağıt ve mat pamuk kurdeleli açık kraft kutu içinde sıcak krem yüzeyde yumuşak yan gün ışığında.'
+        }
+      };
+
+      var FIX_PROMPTS = [
+        {
+          id: 'matte',
+          label: '🚫 Parlaklığı Sil / Mat Yap',
+          en: 'Correction: You made the fabric look too glossy/shiny. Re-render keeping the exact composition, but strictly eliminate all synthetic satin/plastic sheen and restore the true matte, tactile woven/knit fiber texture from my original reference photo.'
+        },
+        {
+          id: 'color',
+          label: '🎨 Rengi Orijinale Kilitle',
+          en: 'Correction: The garment color shifted from my reference photo. Re-render keeping the exact scene, but lock the garment hue, saturation, and brightness 100% identically to my uploaded original photo with neutral daylight white balance.'
+        },
+        {
+          id: 'pattern',
+          label: '🧵 Dantel / Desen / Kalıbı Bozma',
+          en: 'Correction: Some garment details changed. Strictly preserve the exact lace pattern, print motif, strap width, buttons, collar, neckline, and cut silhouette from my uploaded original photo without adding or removing any detail.'
+        },
+        {
+          id: 'frame',
+          label: '📐 Kadrajı 4:5 Dikey & Temiz Yap',
+          en: 'Correction: Re-frame cleanly in vertical 4:5 Instagram portrait aspect ratio with the garment centered (~80% frame fill), remove any extra artifacts, text, tags, or distorted background elements, and keep soft natural contact shadows.'
+        }
+      ];
+
       var PROMPT_TEMPLATES = {
         manken: {
           baslik: 'Cansız Manken (Doğal Stüdyo)',
           ipucu: 'Flaş kapalı! Cansız mankene giydirip gündüz pencere yanında çekin.',
-          en: {
-            fantezi: 'Commercial apparel catalog photography preserving the exact garment design, lace pattern, straps, color and fabric weave from the uploaded photo. Displayed neatly on a matte beige fabric dress form mannequin (no human model, no skin). Minimalist warm ivory plaster studio backdrop, soft diffused north-facing window daylight from camera left, zero harsh flash glare, subtle natural shadows, shot on 50mm lens f/4, tack-sharp textile texture, editorial boutique aesthetic, vertical 4:5 ratio, no text or watermark.',
-            pijama: 'Clean boutique fashion catalog photo keeping the exact pajama set fabric, stripes/pattern, buttons, collar and color from the uploaded photo unchanged. Neatly fitted on a minimalist matte linen torso form or natural wooden hanger. Bright airy cream bedroom studio background with soft morning daylight, authentic subtle creases, realistic matte cotton/satin finish, 50mm f/4 photography, vertical 4:5, no text or watermark.',
-            kulot: 'Luxury minimalist e-commerce packshot keeping the exact items, lace trims, stitching and colors from the uploaded photo. Neatly arranged on textured off-white raw linen surface with soft morning daylight and gentle directional shadows. Clean editorial flatlay composition, 50mm overhead macro detail showing realistic fabric weave, vertical 4:5, zero text or watermark.',
-            kutu: 'Elevated boutique unboxing product photography featuring the uploaded kraft gift box neatly opened on a warm cream travertine surface. Crisp tissue paper fold, subtle shredded kraft filler, delicate satin ribbon accent and a single dried botanical stem. Soft diffused side daylight, natural editorial commercial quality, vertical 4:5, no text.'
-          },
-          tr: {
-            fantezi: 'Yüklediğim ürünü birebir aynı dantel, dikiş ve renkte koru. Yalnızca mat bej bir butik terzi mankeninde, sıcak krem sıva arka planda, flaşsız doğal pencere ışığında sade ve gerçekçi çek. Dikey 4:5.',
-            pijama: 'Yüklediğim pijama takımını renk, düğme ve desenini değiştirmeden sade bej manken veya ahşap askıda aydınlık krem odada gün ışığında çek. Abartılı parlaklık yok.',
-            kulot: 'Yüklediğim külot setini birebir aynı adette ekru keten zemin üzerinde düzenli dizilmiş halde gün ışığında fotoğrafla.',
-            kutu: 'Yüklediğim kraft kutuyu açık halde pelur ve kırpık kağıtla krem masa üzerinde doğal yan ışıkta çek.'
-          }
+          stageEn: 'Displayed neatly on a matte beige fabric dress form mannequin against a minimalist warm ivory plaster studio backdrop, eye-level straight-on framing, soft diffused north-facing window daylight from camera left, subtle natural shadows.',
+          stageTr: 'Mat bej kumaş terzi mankeninde, sıcak krem sıva arka planda, göz hizasında düz kadraj ve soldan gelen yumuşak pencere gün ışığında.'
         },
         flatlay: {
           baslik: 'Lüks Editorial Flatlay',
-          ipucu: 'Kırışıksız düz beyaz/krem çarşaf üstüne serip tam tepeden flaşsız çekin.',
-          en: {
-            fantezi: 'Overhead editorial flatlay product photography preserving the exact garment silhouette, lace weave, color and trims from the uploaded photo. Styled on soft cream textured linen fabric with a single minimalist glass perfume bottle and dried ivory eucalyptus stem. Pure top-down angle, soft diffused natural daylight, zero flash reflections, vertical 4:5, no human body, no text.',
-            pijama: 'Bright airy overhead flatlay lifestyle photography preserving the exact pajama fabric, print, buttons and color from the uploaded photo. Styled neatly on crisp ivory cotton bedding alongside a silk sleep mask, minimal glasses and an open book. Soft morning window light, 35mm overhead shot, vertical 4:5, no text.',
-            kulot: 'Clean symmetrical overhead flatlay apparel packshot preserving exact garment details, lace edges and colors from the uploaded photo. Placed on neutral warm beige stone and folded cotton backdrop, soft overcast daylight, realistic textile texture, vertical 4:5, no text.',
-            kutu: 'Top-down unboxing flatlay of the uploaded kraft gift box neatly opened on warm ivory linen surface with layered tissue paper, kraft crinkle fill and a sleek satin ribbon. Soft daylight, vertical 4:5, no text.'
-          },
-          tr: {
-            fantezi: 'Yüklediğim ürünü ekru keten kumaş üstünde sade parfüm şişesi ve kuru çiçekle tam tepeden gün ışığında çek.',
-            pijama: 'Pijama takımını beyaz nevresim üstünde göz bandı, gözlük ve kitapla tam tepeden sabah ışığında çek.',
-            kulot: 'Külot setini ekru keten zemin üstüne simetrik dizip tam tepeden yumuşak gölgeli çek.',
-            kutu: 'Açık kraft hediye kutusu ve pelur açılımını fildişi zeminde kuş bakışı çek.'
-          }
+          ipucu: 'Kırışıksız düz krem/ekru çarşaf üstüne serip tam tepeden flaşsız çekin.',
+          stageEn: 'Pure 90-degree top-down flatlay on smooth unbleached cream textured linen surface, soft diffused morning daylight, gentle grounded contact shadows.',
+          stageTr: 'Kırışıksız ekru keten zemin üzerinde tam tepeden (90°), yumuşak sabah gün ışığı ve doğal temas gölgesiyle.'
         },
         kutu: {
           baslik: 'Hediye Kutusu (Unboxing)',
           ipucu: 'Her mevsime uygun "hazır gizli hediye kutusu" algısı oluşturur.',
-          en: {
-            fantezi: 'Boutique gift presentation photo preserving the exact folded garment colors and lace texture from the uploaded photo, nestled inside an open minimalist kraft gift box lined with crisp ivory tissue paper and neutral filler. Warm wooden table, soft daylight, satin ribbon, ready-to-gift aesthetic, vertical 4:5, no text.',
-            pijama: 'Premium gift-box presentation keeping the exact pajama fabric from the uploaded photo, folded neatly with a blush satin ribbon inside an open kraft box on warm cream linen. Soft natural daylight, vertical 4:5, no text.',
-            kulot: 'Minimal boutique set folded cleanly inside a white tissue-lined small kraft gift box with a blank cream card envelope beside it. Natural daylight, vertical 4:5, no text.',
-            kutu: 'Clean editorial packaging showcase featuring a neat kraft gift box, folded white tissue paper and an opaque matte grey privacy mailer pouch beside it. Soft daylight, discreet luxury boutique delivery, vertical 4:5, no text.'
-          },
-          tr: {
-            fantezi: 'Yüklediğim ürünü açık kraft kutu içinde beyaz pelur ve kırpık kağıt üzerinde şık kurdeleyle hazır hediye olarak doğal ışıkta çek.',
-            pijama: 'Pijamayı katlı ve kurdeleli halde açık kraft kutu içinde gün ışığında fotoğrafla.',
-            kulot: 'Külot setini pelurla sarılı mini kraft kutu içinde sade zarfla çek.',
-            kutu: 'Açık kraft kutu ile içi görünmeyen opak gri kargo poşetini yan yana sade masa üstünde çek.'
-          }
+          stageEn: 'Three-quarter angle unboxing presentation inside an open minimalist kraft gift box lined with crisp ivory tissue paper, neutral kraft crinkle filler, and a matte cotton grosgrain ribbon on warm travertine surface, soft diffused side daylight.',
+          stageTr: 'Üç çeyrek açıda, beyaz pelur, kırpık kağıt ve mat pamuk kurdeleli açık kraft hediye kutusu içinde sıcak traverten yüzeyde yumuşak yan ışıkta.'
         },
         oda: {
           baslik: 'Gün Işığı Butik Odası',
           ipucu: 'Tül perde önü doğal sabah ışığında çekilmiş yumuşak butik atmosferi.',
-          en: {
-            fantezi: 'Authentic sunlit boutique interior apparel photo preserving the exact garment design, lace pattern, straps and color from the uploaded photo. Displayed neatly on a matte beige torso form in front of softly blurred sheer cream curtains, shallow depth of field f/2.8, gentle natural daylight, calm warm neutral palette, realistic unretouched matte fabric look, vertical 4:5, no human model or skin, no text.',
-            pijama: 'Airy sunlit boutique bedroom photo preserving the exact pajama set fabric, print, buttons and color from the uploaded photo. Displayed on a minimalist wooden hanger or neatly laid on unbleached cream linen beside softly blurred sheer curtains, morning window light, 50mm f/2.8, vertical 4:5, no human skin, no text.',
-            kulot: 'Soft daylight boutique table arrangement keeping the exact brief set items, lace edges and colors from the uploaded photo. Neatly arranged on folded ivory cotton beside sheer sunlit curtains and a small ceramic tray, natural matte textile texture, vertical 4:5, no human skin, no text.',
-            kutu: 'Warm sunlit boutique console table presentation featuring the uploaded kraft gift box lined with crisp tissue paper and a muted blush ribbon, sheer cream curtains softly out of focus behind, natural morning light, vertical 4:5, no text.'
-          },
-          tr: {
-            fantezi: 'Yüklediğim ürünü birebir aynı dantel ve renkte koru. Arka planda hafif bulanık tül perde ve doğal gün ışığı olan aydınlık butik odasında mat bej cansız mankende fotoğrafla. Dikey 4:5.',
-            pijama: 'Pijama takımını desen ve düğmelerini bozmadan tül perde önü gün ışığında ahşap askıda veya krem nevresimde sade butik odası havasında çek.',
-            kulot: 'Külot setini birebir aynı adet ve renkte, gün ışığı alan tül perde önünde katlanmış ekru keten üzerinde sergile.',
-            kutu: 'Açık kraft hediye kutusunu gün ışığı alan butik konsolu üzerinde hafif bulanık tül perde önünde fotoğrafla.'
-          }
+          stageEn: 'Sunlit boutique interior backdrop with softly blurred sheer cream curtains, shallow depth of field f/2.8, gentle natural morning daylight, calm warm neutral palette.',
+          stageTr: 'Hafif bulanık tül perde önü aydınlık butik odası arka planında, yumuşak sabah gün ışığı ve sıcak nötr tonlarda.'
         },
         aski: {
           baslik: 'Askıda Minimalist Butik Çekimi',
           ipucu: 'Ahşap askıda düz açık duvar önünde gündüz ışığında çekin (pijama ve gecelikler için ideal).',
-          en: {
-            fantezi: 'Minimalist boutique garment photography preserving the exact lace design, straps, trims and color from the uploaded photo. Suspended neatly on a smooth natural oak wooden hanger against a clean matte warm-cream plaster wall, gentle diffused morning window daylight from camera left, authentic natural fabric drape, zero harsh flash glare, 50mm lens f/4, vertical 4:5, no human model or skin, no text.',
-            pijama: 'Editorial hanging apparel catalog photo keeping the exact pajama set fabric, stripes/pattern, buttons, collar and color from the uploaded photo unchanged. Neatly draped on a slim natural oak boutique hanger against a calm warm ivory plaster wall with soft diagonal window daylight, realistic cotton/satin folds, 50mm f/4, vertical 4:5, no human skin, no text.',
-            kulot: 'Clean minimalist hanging packshot keeping the exact brief set trims and colors from the uploaded photo. Neatly clipped to a natural wooden boutique pant hanger against a soft cream linen backdrop, gentle morning daylight, crisp textile weave detail, vertical 4:5, no human skin, no text.',
-            kutu: 'Minimalist boutique corner scene featuring the uploaded kraft gift box resting on a pale oak stool directly beneath a sleek empty wooden garment hanger on a warm cream plaster wall, soft diffused daylight, calm brand identity look, vertical 4:5, no text.'
-          },
-          tr: {
-            fantezi: 'Yüklediğim ürünü birebir aynı dantel, askı ve renkte koru. Doğal ahşap butik askıda, düz mat krem sıva duvar önünde yumuşak yan gün ışığıyla doğal dökümlü fotoğrafla. İnsan/cilt yok, dikey 4:5.',
-            pijama: 'Yüklediğim pijama takımını renk ve desenini bozmadan ince ahşap askıda sade fildişi duvar önünde yumuşak sabah ışığıyla dikey 4:5 çek.',
-            kulot: 'Yüklediğim külot setini doğal ahşap mandallı askıda açık krem keten zemin önünde sade gün ışığında fotoğrafla.',
-            kutu: 'Kraft hediye kutusunu sade ahşap askı detayının yer aldığı krem duvarlı minimalist butik köşesinde doğal ışıkta çek.'
-          }
+          stageEn: 'Suspended neatly on a smooth natural oak wooden boutique hanger against a clean matte warm-cream plaster wall, gentle diffused morning daylight from camera left, authentic natural drape.',
+          stageTr: 'Doğal ahşap butik askıda, düz mat sıcak krem duvar önünde soldan gelen yumuşak sabah ışığı ve doğal dökümle.'
         },
         editoryal_manken: {
           baslik: 'Yüzsüz / Kırpılmış Editoryal (Alt Giyim / Külot)',
           allowedCats: ['kulot'],
           ipucu: 'Sadece Alt Giyim / Külot kategorisinde aktiftir. Bel-kalça arası yüzsüz ticari katalog kadrajı üretir.',
           warn: 'Bu stil yalnızca Alt Giyim / Külot içindir. Gemini güvenlik filtresine takılırsa "Cansız Manken" veya "Lüks Editorial Flatlay" stiline geçin.',
-          en: {
-            kulot: 'Tasteful headless cropped lower-body editorial fashion catalog photo preserving the exact brief garment design, lace trim, waistband and color from the uploaded photo unchanged. Strict waist-to-upper-thigh commercial lookbook framing (zero face, refined neutral standing posture, no explicit posing) against a minimalist warm ivory studio backdrop, soft diffused natural daylight, realistic matte cotton/lace textile texture, 50mm lens f/4, vertical 4:5, zero gloss, no text or watermark.',
-            fantezi: 'Commercial apparel catalog photography on a matte beige fabric dress form mannequin (no human model, no skin), warm ivory plaster studio backdrop, diffused daylight, vertical 4:5, no text.',
-            pijama: 'Clean boutique fashion catalog photo on a matte linen torso form, bright airy cream studio background, soft daylight, vertical 4:5, no text.',
-            kutu: 'Clean editorial gift box showcase on warm ivory linen surface, soft daylight, vertical 4:5, no text.'
-          },
-          tr: {
-            kulot: 'Yüklediğim külot modelinin rengini, dantelini, bel lastiğini ve dikiş detaylarını birebir koru. Yalnızca belden üst uyluğa kadar kırpılmış yüzsüz, ölçülü ve sade bir ticari katalog (lookbook) kadrajında, sıcak krem minimalist stüdyo arka planında ve yumuşak gün ışığında çek. Dikey 4:5, yazı/filigran yok.',
-            fantezi: 'Yüklediğim ürünü mat bej cansız terzi mankeninde sıcak krem arka planda doğal ışıkta çek.',
-            pijama: 'Yüklediğim pijama takımını sade bej manken veya askıda aydınlık krem odada gün ışığında çek.',
-            kutu: 'Yüklediğim kraft kutuyu krem zemin üzerinde yumuşak gün ışığında çek.'
-          }
+          stageEn: 'Tasteful headless waist-to-upper-thigh cropped commercial lookbook framing against a minimalist warm ivory studio backdrop, neutral standing posture, soft diffused daylight, natural matte textile realism.',
+          stageTr: 'Minimalist sıcak krem stüdyo arka planında, bel-üst uyluk arası yüzsüz, ölçülü ve sade ticari lookbook kadrajında yumuşak gün ışığında.'
         }
       };
 
@@ -2809,9 +2962,7 @@
                 state.studioGrade = null;
                 state.studioScene = 'none';
                 state.studioRenderMode = 'cover';
-                state.studioCustomPrompt = null;
-                state.studioPromptMsg = '';
-                state.studioImgMsg = 'Fotoğraf yüklendi (' + state.studioRawKb + ' KB). Uygulama içi görsel üretebilir veya Kart 2\'den fotoğrafa özel harici Gemini promptu yazdırabilirsiniz.';
+                state.studioImgMsg = 'Fotoğraf yüklendi (' + state.studioRawKb + ' KB). Kilitli prompt için Kart 2\'yi kullanıp Gemini\'ye yükleyebilirsiniz.';
                 state.studioImgMsgType = 'ok';
                 renderStudio();
               } catch (err) {
@@ -2827,25 +2978,22 @@
               state.studioGrade = null;
               state.studioScene = 'none';
               state.studioRenderMode = 'cover';
-              state.studioCustomPrompt = null;
-              state.studioPromptMsg = '';
               state.studioImgMsg = '';
               renderStudio();
             }
           });
 
           var curStudioProd = getStudioProduct();
-          var tplPrompts = buildExternalPrompts(state.studioCat, state.studioStyle, state.studioNote, curStudioProd);
-          var usingAiPrompt = Boolean(state.studioCustomPrompt && (state.studioCustomPrompt.promptEn || state.studioCustomPrompt.promptTr));
-          var activePromptEn = usingAiPrompt ? (state.studioCustomPrompt.promptEn || tplPrompts.en) : tplPrompts.en;
-          var activePromptTr = usingAiPrompt ? (state.studioCustomPrompt.promptTr || tplPrompts.tr) : tplPrompts.tr;
-          var activeTip = (usingAiPrompt && state.studioCustomPrompt.shootingTip) ? state.studioCustomPrompt.shootingTip : tplPrompts.ipucu;
-          var activeWarn = (usingAiPrompt && state.studioCustomPrompt.safetyNote)
-            ? state.studioCustomPrompt.safetyNote
-            : (state.studioStyle === 'editoryal_manken' ? tplPrompts.warn : '');
-
-          var extPromptEnBox = el('div', { id: 'extPromptEnBox', className: 'prompt-box', text: activePromptEn });
-          var extPromptTrBox = el('div', { id: 'extPromptTrBox', className: 'msg-box', text: activePromptTr });
+          var lockedPromptObj = buildLockedPrompt({
+            cat: state.studioCat,
+            fabric: state.studioFabric,
+            shot: state.studioShot,
+            style: state.studioStyle,
+            customNote: state.studioNote,
+            product: curStudioProd
+          });
+          var extPromptEnBox = el('div', { id: 'extPromptEnBox', className: 'prompt-box', text: lockedPromptObj.en });
+          var extPromptTrBox = el('div', { id: 'extPromptTrBox', className: 'msg-box', text: lockedPromptObj.tr });
 
           var capNodes = [];
           if (state.studioCapMsg) {
@@ -2873,10 +3021,127 @@
             }
           }
 
+          var packPrompts = state.studioPromptMode === 'pack'
+            ? buildFourShotPack({
+                cat: state.studioCat,
+                fabric: state.studioFabric,
+                style: state.studioStyle,
+                customNote: state.studioNote,
+                product: curStudioProd
+              })
+            : [];
+
+          var kart2Body = [
+            el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;' }, [
+              el('h2', { style: 'margin:0;', text: '2) Kilitli Harici Gemini Prompt Motoru' }),
+              el('span', { className: 'badge badge-ok', text: '🔒 Referans Kilitli (0 ms • 0 Halüsinasyon)' })
+            ]),
+            el('div', { className: 'chip-strip', style: 'margin-bottom:8px;' }, [
+              el('button', {
+                type: 'button',
+                className: 'chip' + (state.studioPromptMode === 'single' ? ' active' : ''),
+                text: 'Tekli Kare',
+                onclick: function () { state.studioPromptMode = 'single'; renderStudio(); }
+              }),
+              el('button', {
+                type: 'button',
+                className: 'chip' + (state.studioPromptMode === 'pack' ? ' active' : ''),
+                text: '📦 4\'lü Satış Seti',
+                onclick: function () { state.studioPromptMode = 'pack'; renderStudio(); }
+              })
+            ]),
+            lockedPromptObj.warn ? el('div', { className: 'callout warn', text: '⚠️ ' + lockedPromptObj.warn }) : null,
+            lockedPromptObj.ipucu ? el('div', { className: 'callout info', text: '📸 ' + lockedPromptObj.ipucu }) : null
+          ];
+
+          if (state.studioPromptMode === 'pack') {
+            kart2Body.push(el('button', {
+              type: 'button', className: 'btn btn-primary btn-block', style: 'margin-bottom:10px;',
+              text: '📋 4\'lü Setin Tamamını Kopyala (EN)',
+              onclick: function () {
+                var freshPack = buildFourShotPack({
+                  cat: state.studioCat, fabric: state.studioFabric, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct()
+                });
+                var combined = freshPack.map(function (fp) { return '=== ' + fp.shotLabel + ' ===\n' + fp.en; }).join('\n\n');
+                copyText(combined, '4\'lü Satış Seti');
+              }
+            }));
+            packPrompts.forEach(function (fp) {
+              kart2Body.push(el('div', { className: 'card', style: 'padding:10px;margin-bottom:8px;background:var(--bg);' }, [
+                el('strong', { style: 'font-size:12.5px;color:var(--primary);display:block;margin-bottom:4px;', text: fp.shotLabel }),
+                el('div', { className: 'prompt-box', style: 'margin:4px 0 6px;font-size:11.5px;max-height:140px;overflow:auto;', text: fp.en }),
+                el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
+                  el('button', {
+                    type: 'button', className: 'btn btn-sm btn-primary', style: 'flex:1 1 120px;',
+                    text: '📋 Kopyala',
+                    onclick: function () { copyText(fp.en, fp.shotLabel); }
+                  }),
+                  el('button', {
+                    type: 'button', className: 'btn btn-sm btn-soft', style: 'flex:1 1 140px;',
+                    text: '🚀 Kopyala & Gemini\'yi Aç',
+                    onclick: function () {
+                      copyText(fp.en, fp.shotLabel);
+                      window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
+                    }
+                  })
+                ])
+              ]));
+            });
+          } else {
+            kart2Body.push(
+              el('strong', { style: 'font-size:12px;color:var(--primary);display:block;margin-top:8px;', text: 'İngilizce Kilitli Prompt (EN):' }),
+              extPromptEnBox,
+              el('div', { className: 'card-actions', style: 'margin-top:6px;flex-wrap:wrap;' }, [
+                el('button', {
+                  type: 'button', className: 'btn btn-sm btn-primary', style: 'flex:1 1 150px;',
+                  text: '📋 İngilizce Promptu Kopyala',
+                  onclick: function () {
+                    var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct() }).en;
+                    copyText(txt, 'İngilizce prompt');
+                  }
+                }),
+                el('button', {
+                  type: 'button', className: 'btn btn-sm btn-soft', style: 'flex:1 1 150px;',
+                  text: '🚀 Kopyala & Gemini\'yi Aç',
+                  onclick: function () {
+                    var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct() }).en;
+                    copyText(txt, 'İngilizce prompt');
+                    window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
+                  }
+                })
+              ]),
+              el('strong', { style: 'font-size:12px;color:var(--primary);display:block;margin-top:12px;', text: 'Türkçe Kilitli Alternatif (TR):' }),
+              extPromptTrBox,
+              el('button', {
+                type: 'button', className: 'btn btn-sm btn-soft btn-block',
+                text: '📋 Türkçe Promptu Kopyala',
+                onclick: function () {
+                  var txt = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct() }).tr;
+                  copyText(txt, 'Türkçe prompt');
+                }
+              })
+            );
+          }
+
+          kart2Body.push(
+            el('div', { style: 'margin-top:12px;padding-top:10px;border-top:1px solid var(--border);' }, [
+              el('strong', { style: 'font-size:12.5px;color:var(--primary);display:block;margin-bottom:4px;', text: '🛠️ Gemini Hata Yaptıysa Tek Tık Düzeltme Komutu' }),
+              el('div', { style: 'font-size:11.5px;color:var(--muted);margin-bottom:6px;', text: 'Aynı Gemini sohbetinde görsel parlak çıktıysa veya renk/dantel kaydıysa kopyalayıp cevap olarak gönderin:' }),
+              el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;' }, FIX_PROMPTS.map(function (fx) {
+                return el('button', {
+                  type: 'button', className: 'btn btn-sm btn-soft',
+                  style: 'font-size:11.5px;padding:6px 8px;height:auto;min-height:36px;white-space:normal;text-align:center;',
+                  text: fx.label,
+                  onclick: function () { copyText(fx.en, fx.label); }
+                });
+              }))
+            ])
+          );
+
           clearAndAppend(body, el('div', { className: 'cards-grid' }, [
-            /* Kart 1: Ürün, Fotoğraf & Uygulama İçi Görsel Üret */
+            /* Kart 1: Ürün, Fotoğraf & Kilit Ayarları */
             el('div', { className: 'card' }, [
-              el('h2', { text: '1) Ürün, Fotoğraf & Ayarlar' }),
+              el('h2', { text: '1) Ürün, Fotoğraf & Kilit Ayarları' }),
               el('div', { className: 'field' }, [
                 el('label', { text: 'Katalogdan Ürün (İsteğe Bağlı)' }),
                 el('select', {
@@ -2891,8 +3156,6 @@
                       var fiyat = Number(p.satis) > 0 ? p.satis : p.onerilen_satis;
                       state.studioRibbonText = (fiyat > 0 ? fmtTL(fiyat) + ' • ' : '') + '%100 Gizli Kargo';
                     }
-                    state.studioCustomPrompt = null;
-                    state.studioPromptMsg = '';
                     renderStudio();
                   }
                 }, prodOpts)
@@ -2903,26 +3166,19 @@
               ]),
               el('div', { className: 'form-grid' }, [
                 el('div', { className: 'field' }, [
-                  el('label', { text: 'Kategori' }),
+                  el('label', { text: 'Kategori (7 Gerçek + Kutu)' }),
                   el('select', {
                     onchange: function (e) {
                       state.studioCat = e.target.value;
                       if (state.studioStyle === 'editoryal_manken' && state.studioCat !== 'kulot') {
                         state.studioStyle = 'manken';
-                        showToast('Yüzsüz Editoryal stil yalnızca Alt Giyim / Külot içindir; Cansız Manken seçildi.');
+                        showToast('Yüzsüz Editoryal stil yalnızca Külot kategorisi içindir; Cansız Manken seçildi.');
                       }
-                      state.studioCustomPrompt = null;
-                      state.studioPromptMsg = '';
                       renderStudio();
                     }
-                  }, [
-                    ['fantezi', 'Fantezi / Sütyen'],
-                    ['pijama', 'Kadın Pijama'],
-                    ['kulot', 'Külot Seti'],
-                    ['kutu', 'Kutu & Paket']
-                  ].map(function (pair) {
-                    var o = el('option', { value: pair[0], text: pair[1] });
-                    if (pair[0] === state.studioCat) o.selected = true;
+                  }, Object.keys(STUDIO_CATEGORIES).map(function (ck) {
+                    var o = el('option', { value: ck, text: STUDIO_CATEGORIES[ck].label });
+                    if (ck === state.studioCat) o.selected = true;
                     return o;
                   }))
                 ]),
@@ -2931,8 +3187,6 @@
                   el('select', {
                     onchange: function (e) {
                       state.studioStyle = e.target.value;
-                      state.studioCustomPrompt = null;
-                      state.studioPromptMsg = '';
                       renderStudio();
                     }
                   }, Object.keys(PROMPT_TEMPLATES).map(function (k) {
@@ -2945,23 +3199,46 @@
                 ])
               ]),
               el('div', { className: 'field' }, [
+                el('label', { text: 'Kumaş & Yüzey Kilidi (Halüsinasyon Önleyici)' }),
+                el('div', { className: 'chip-strip', style: 'margin-bottom:2px;' }, Object.keys(FABRIC_LOCKS).map(function (fk) {
+                  return el('button', {
+                    type: 'button',
+                    className: 'chip' + (state.studioFabric === fk ? ' active' : ''),
+                    text: FABRIC_LOCKS[fk].label,
+                    onclick: function () { state.studioFabric = fk; renderStudio(); }
+                  });
+                }))
+              ]),
+              el('div', { className: 'field' }, [
+                el('label', { text: 'Satış Karesi (Tekli Modda)' }),
+                el('select', {
+                  disabled: state.studioPromptMode === 'pack',
+                  onchange: function (e) { state.studioShot = e.target.value; renderStudio(); }
+                }, Object.keys(SHOT_PURPOSES).map(function (sk) {
+                  var o = el('option', { value: sk, text: SHOT_PURPOSES[sk].label });
+                  if (sk === state.studioShot) o.selected = true;
+                  return o;
+                })),
+                state.studioPromptMode === 'pack' ? el('div', { style: 'font-size:11px;color:var(--muted);margin-top:3px;', text: '4\'lü Satış Seti modunda tüm kareler birlikte üretilir.' }) : null
+              ]),
+              el('div', { className: 'field' }, [
                 el('label', { text: 'Ek İstek (İsteğe Bağlı)' }),
                 el('input', {
                   type: 'text',
                   value: state.studioNote,
-                  placeholder: 'Örn: sıcak krem zemin, yanında beyaz gül olsun',
+                  placeholder: 'Örn: sıcak krem zemin, ürün hafif çapraz dursun',
                   oninput: function (e) {
                     state.studioNote = e.target.value;
-                    if (!state.studioCustomPrompt) {
-                      var liveTpl = buildExternalPrompts(state.studioCat, state.studioStyle, state.studioNote, getStudioProduct());
+                    if (state.studioPromptMode === 'single') {
+                      var liveP = buildLockedPrompt({ cat: state.studioCat, fabric: state.studioFabric, shot: state.studioShot, style: state.studioStyle, customNote: state.studioNote, product: getStudioProduct() });
                       var enN = document.getElementById('extPromptEnBox');
                       var trN = document.getElementById('extPromptTrBox');
-                      if (enN) enN.textContent = liveTpl.en;
-                      if (trN) trN.textContent = liveTpl.tr;
+                      if (enN) enN.textContent = liveP.en;
+                      if (trN) trN.textContent = liveP.tr;
                     }
                   }
                 }),
-                el('div', { style: 'font-size:11px;color:var(--muted);margin-top:4px;', text: 'Not: 0 TL modda dahili lüks butik sahneleri + AI ışık uyarlaması kullanılır; daha yüksek kalite için Kart 2\'deki harici Gemini promptunu kullanabilirsiniz.' })
+                el('div', { style: 'font-size:11px;color:var(--muted);margin-top:4px;', text: 'Kilitli promptlarda AI kumaş tahmin etmez; doğrudan referans fotoğrafa ve seçili kumaş kilidine uyar.' })
               ]),
               el('button', {
                 type: 'button',
@@ -2986,6 +3263,7 @@
                       mimeType: state.studioRawMime,
                       category: state.studioCat,
                       style: state.studioStyle,
+                      fabric: state.studioFabric,
                       customNote: state.studioNote
                     });
                     if (r.ok && r.data && r.data.imageBase64) {
@@ -3059,100 +3337,8 @@
               state.studioImgMsg ? el('div', { className: 'callout ' + state.studioImgMsgType, style: 'margin-top:10px;', text: state.studioImgMsg }) : null
             ]),
 
-            /* Kart 2: Harici Gemini Prompt Üretici (Hibrit: 0 ms Şablon + 0 TL Vision) */
-            el('div', { className: 'card' }, [
-              el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;' }, [
-                el('h2', { style: 'margin:0;', text: '2) Harici Gemini Prompt Üretici' }),
-                el('span', { className: 'badge ' + (usingAiPrompt ? 'badge-ok' : 'badge-info'), text: usingAiPrompt ? '✨ Fotoğrafa Özel AI Prompt' : 'Hazır Şablon (0 ms)' })
-              ]),
-              el('div', { className: 'card-actions', style: 'margin-top:0;margin-bottom:8px;flex-wrap:wrap;' }, [
-                el('button', {
-                  type: 'button',
-                  className: 'btn btn-sm btn-primary',
-                  style: 'flex:1 1 200px;',
-                  disabled: state.studioPromptBusy,
-                  text: state.studioPromptBusy ? 'Fotoğraf analiz ediliyor...' : '✨ Fotoğrafı Görerek Özel Prompt Yaz (0 TL)',
-                  onclick: async function () {
-                    state.studioPromptBusy = true;
-                    state.studioPromptMsg = state.studioRawDataUrl
-                      ? 'Gemini Vision ürünü inceleyip özel EN/TR prompt yazıyor...'
-                      : 'Seçili ayarlara göre özel EN/TR prompt hazırlanıyor...';
-                    state.studioPromptMsgType = 'info';
-                    renderStudio();
-                    try {
-                      var p = getStudioProduct();
-                      var r = await callGeminiStudio({
-                        action: 'craft_prompt',
-                        category: state.studioCat,
-                        style: state.studioStyle,
-                        productName: p ? p.ad : '',
-                        customNote: state.studioNote,
-                        imageBase64: state.studioRawDataUrl ? stripDataUrlPrefix(state.studioRawDataUrl) : '',
-                        mimeType: state.studioRawMime
-                      });
-                      if (r.ok && r.data) {
-                        state.studioCustomPrompt = r.data;
-                        state.studioPromptMsg = 'Özel prompt hazır' + (r.data.modelUsed ? (' (' + r.data.modelUsed + ')') : '') + '! Gemini\'ye yapıştırıp ürün fotoğrafını ekleyerek üretebilirsiniz.';
-                        state.studioPromptMsgType = 'ok';
-                      } else {
-                        state.studioPromptMsg = (r.data && r.data.error) ? r.data.error : 'Özel prompt üretilemedi; hazır şablon kullanılabilir.';
-                        state.studioPromptMsgType = 'warn';
-                      }
-                    } catch (err) {
-                      state.studioPromptMsg = 'Bağlantı hatası: ' + (err && err.message ? err.message : 'Bilinmiyor');
-                      state.studioPromptMsgType = 'danger';
-                    } finally {
-                      state.studioPromptBusy = false;
-                      renderStudio();
-                    }
-                  }
-                }),
-                usingAiPrompt ? el('button', {
-                  type: 'button',
-                  className: 'btn btn-sm',
-                  text: '↩️ Şablona Dön',
-                  onclick: function () {
-                    state.studioCustomPrompt = null;
-                    state.studioPromptMsg = '';
-                    renderStudio();
-                  }
-                }) : null
-              ]),
-              state.studioPromptMsg ? el('div', { className: 'callout ' + state.studioPromptMsgType, text: state.studioPromptMsg }) : null,
-              activeWarn ? el('div', { className: 'callout warn', text: '⚠️ ' + activeWarn }) : null,
-              activeTip ? el('div', { className: 'callout info', text: '📸 ' + activeTip }) : null,
-              el('strong', { style: 'font-size:12px;color:var(--primary);display:block;margin-top:8px;', text: 'İngilizce Prompt (en düşük sansür / en yüksek doku):' }),
-              extPromptEnBox,
-              el('div', { className: 'card-actions', style: 'margin-top:6px;flex-wrap:wrap;' }, [
-                el('button', {
-                  type: 'button', className: 'btn btn-sm btn-primary', style: 'flex:1 1 150px;',
-                  text: '📋 İngilizce Promptu Kopyala',
-                  onclick: function () {
-                    var txt = usingAiPrompt ? (state.studioCustomPrompt.promptEn || activePromptEn) : buildExternalPrompts(state.studioCat, state.studioStyle, state.studioNote, getStudioProduct()).en;
-                    copyText(txt, 'İngilizce prompt');
-                  }
-                }),
-                el('button', {
-                  type: 'button', className: 'btn btn-sm btn-soft', style: 'flex:1 1 150px;',
-                  text: '🚀 Kopyala & Gemini\'yi Aç',
-                  onclick: function () {
-                    var txt = usingAiPrompt ? (state.studioCustomPrompt.promptEn || activePromptEn) : buildExternalPrompts(state.studioCat, state.studioStyle, state.studioNote, getStudioProduct()).en;
-                    copyText(txt, 'İngilizce prompt');
-                    window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
-                  }
-                })
-              ]),
-              el('strong', { style: 'font-size:12px;color:var(--primary);display:block;margin-top:12px;', text: 'Türkçe Alternatif:' }),
-              extPromptTrBox,
-              el('button', {
-                type: 'button', className: 'btn btn-sm btn-soft btn-block',
-                text: '📋 Türkçe Promptu Kopyala',
-                onclick: function () {
-                  var txt = usingAiPrompt ? (state.studioCustomPrompt.promptTr || activePromptTr) : buildExternalPrompts(state.studioCat, state.studioStyle, state.studioNote, getStudioProduct()).tr;
-                  copyText(txt, 'Türkçe prompt');
-                }
-              })
-            ]),
+            /* Kart 2: Kilitli Harici Gemini Prompt Motoru (0 TL • 0 Halüsinasyon) */
+            el('div', { className: 'card' }, kart2Body),
 
             /* Kart 3: Dahili 0 TL Logo, Ton & Instagram Boyut Stüdyosu (Canva'sız!) */
             el('div', { className: 'card' }, [

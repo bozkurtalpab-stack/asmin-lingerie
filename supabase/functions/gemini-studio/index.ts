@@ -85,11 +85,16 @@ function clampNum(val: unknown, min: number, max: number, fallback: number): num
   return Math.round(Math.min(max, Math.max(min, n)) * 100) / 100;
 }
 
-function buildImagePrompt(category: string, style: string, customNote: string): string {
+function buildImagePrompt(category: string, style: string, customNote: string, fabric = "auto_lock"): string {
   const catMap: Record<string, string> = {
-    fantezi: "delicate lace apparel/lingerie garment",
+    fantezi: "delicate lace boutique garment",
+    sutyen: "structured bra and matching brief lingerie set",
+    kadin_pijama: "women pajama loungewear set",
+    cocuk_pijama: "children printed pajama set",
     pijama: "pajama loungewear set",
+    setler: "coordinated multi-piece boutique homewear set",
     kulot: "cotton/lace brief set",
+    mayokini: "women swimwear monokini garment",
     kutu: "minimalist kraft gift box packaging",
   };
   const safeStyle = style === "editoryal_manken" && category !== "kulot" ? "manken" : style;
@@ -97,9 +102,9 @@ function buildImagePrompt(category: string, style: string, customNote: string): 
     manken:
       "Displayed neatly on a matte beige fabric dress form mannequin (no human model, no skin). Minimalist warm ivory plaster studio backdrop, soft diffused north-facing window daylight from camera left, zero harsh flash glare, subtle natural shadows, shot on 50mm lens f/4, tack-sharp textile texture, editorial boutique aesthetic.",
     flatlay:
-      "Overhead editorial flatlay product photography styled neatly on soft cream textured linen fabric with subtle minimalist styling props (e.g. small glass perfume bottle, dried eucalyptus stem, or folded white tissue). Pure top-down angle, soft diffused morning window light, zero harsh flash reflections, calm neutral ivory and dusty rose palette.",
+      "Overhead editorial flatlay product photography styled neatly on soft cream textured linen fabric with minimal category-appropriate props. Pure top-down angle, soft diffused morning window light, zero harsh flash reflections, calm neutral ivory palette.",
     kutu:
-      "Boutique ready-to-gift presentation nestled neatly inside an open minimalist kraft gift box lined with crisp ivory tissue paper and subtle kraft crinkle filler, warm beige wooden table, soft diffused daylight, delicate blush satin ribbon accent, luxury gift unboxing mood.",
+      "Boutique ready-to-gift presentation nestled neatly inside an open minimalist kraft gift box lined with crisp ivory tissue paper and subtle kraft crinkle filler, warm beige wooden table, soft diffused daylight, delicate matte cotton grosgrain ribbon accent, luxury gift unboxing mood.",
     oda:
       "Authentic sunlit boutique interior apparel photo displayed on a matte beige torso form or slim wooden hanger in front of softly blurred sheer cream curtains, shallow depth of field f/2.8, gentle natural daylight, calm warm neutral palette, realistic unretouched matte fabric look, zero neon or excessive gloss.",
     aski:
@@ -110,6 +115,10 @@ function buildImagePrompt(category: string, style: string, customNote: string): 
 
   const catText = catMap[category] || "boutique apparel item";
   const styleText = styleMap[safeStyle] || styleMap.manken;
+  const fabricLock =
+    fabric === "saten"
+      ? "Preserve authentic soft diffused woven luster from the reference photo without harsh plastic glare."
+      : "Strictly preserve the exact matte/woven textile finish from the uploaded photo; do NOT add artificial sheen, silk effect, or plastic gloss.";
   const cleanNote = customNote ? ` Additional art direction: ${customNote.slice(0, 240)}.` : "";
   const ending =
     safeStyle === "editoryal_manken"
@@ -118,7 +127,7 @@ function buildImagePrompt(category: string, style: string, customNote: string): 
 
   return (
     `Commercial apparel catalog photography preserving the exact ${catText} design, lace pattern, ` +
-    `buttons, trims, color, and fabric weave from the uploaded photo unchanged. ${styleText}` +
+    `buttons, trims, color, and fabric weave from the uploaded photo unchanged. ${fabricLock} ${styleText}` +
     `${cleanNote} ${ending}`
   );
 }
@@ -741,6 +750,7 @@ Deno.serve(async (req: Request) => {
     const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
     const category = String(body.category || "fantezi");
     const style = String(body.style || "manken");
+    const fabric = String(body.fabric || "auto_lock");
     const customNote = String(body.customNote || "");
 
     if (!imageBase64) {
@@ -750,7 +760,7 @@ Deno.serve(async (req: Request) => {
       return jsonResp(413, { error: "Fotoğraf boyutu çok büyük (maks ~4.5 MB)." }, origin);
     }
 
-    const prompt = buildImagePrompt(category, style, customNote);
+    const prompt = buildImagePrompt(category, style, customNote, fabric);
     const imgModels = ["gemini-3.1-flash-lite-image", "gemini-nano-banana-2.1", "gemini-3-pro-image"];
     let quotaHitCount = 0;
     let safetyBlocked = false;
