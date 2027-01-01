@@ -92,6 +92,7 @@ function buildImagePrompt(category: string, style: string, customNote: string): 
     kulot: "cotton/lace brief set",
     kutu: "minimalist kraft gift box packaging",
   };
+  const safeStyle = style === "editoryal_manken" && category !== "kulot" ? "manken" : style;
   const styleMap: Record<string, string> = {
     manken:
       "Displayed neatly on a matte beige fabric dress form mannequin (no human model, no skin). Minimalist warm ivory plaster studio backdrop, soft diffused north-facing window daylight from camera left, zero harsh flash glare, subtle natural shadows, shot on 50mm lens f/4, tack-sharp textile texture, editorial boutique aesthetic.",
@@ -101,16 +102,24 @@ function buildImagePrompt(category: string, style: string, customNote: string): 
       "Boutique ready-to-gift presentation nestled neatly inside an open minimalist kraft gift box lined with crisp ivory tissue paper and subtle kraft crinkle filler, warm beige wooden table, soft diffused daylight, delicate blush satin ribbon accent, luxury gift unboxing mood.",
     oda:
       "Authentic sunlit boutique interior apparel photo displayed on a matte beige torso form or slim wooden hanger in front of softly blurred sheer cream curtains, shallow depth of field f/2.8, gentle natural daylight, calm warm neutral palette, realistic unretouched matte fabric look, zero neon or excessive gloss.",
+    aski:
+      "Displayed neatly on a minimalist natural oak wooden boutique hanger suspended against a soft matte cream linen/plaster wall with gentle diffused morning window daylight from camera left, authentic natural drape, zero harsh flash glare, shot on 50mm lens f/4, tack-sharp textile texture, calm boutique editorial mood.",
+    editoryal_manken:
+      "Tasteful headless cropped lower-body editorial fashion studio framing (waist-to-upper-thigh crop only, strictly zero face, zero explicit posing, refined commercial hosiery/brief lookbook framing) on a minimalist warm ivory studio background, soft diffused daylight, natural matte cotton/lace textile realism, 50mm f/4, zero harsh gloss.",
   };
 
   const catText = catMap[category] || "boutique apparel item";
-  const styleText = styleMap[style] || styleMap.manken;
+  const styleText = styleMap[safeStyle] || styleMap.manken;
   const cleanNote = customNote ? ` Additional art direction: ${customNote.slice(0, 240)}.` : "";
+  const ending =
+    safeStyle === "editoryal_manken"
+      ? "Vertical 4:5 portrait framing, headless cropped editorial framing, tasteful commercial catalog aesthetic, no text, no price tags, no watermark."
+      : "Vertical 4:5 portrait framing, no human skin or faces, no text, no price tags, no watermark.";
 
   return (
     `Commercial apparel catalog photography preserving the exact ${catText} design, lace pattern, ` +
     `buttons, trims, color, and fabric weave from the uploaded photo unchanged. ${styleText}` +
-    `${cleanNote} Vertical 4:5 portrait framing, no human skin or faces, no text, no price tags, no watermark.`
+    `${cleanNote} ${ending}`
   );
 }
 
@@ -180,6 +189,28 @@ const VALID_CATEGORIES = new Set([
 const VALID_PACK = new Set(["buyuk_kutu", "kucuk_kutu", "opak_poset"]);
 const VALID_SCENES = new Set(["manken", "flatlay", "kutu", "oda"]);
 const VALID_LOGOS = new Set(["koyu", "acik", "rozet"]);
+const VALID_SIZE_TYPES = new Set([
+  "S-M-L-XL",
+  "75B-95B",
+  "Tek Beden",
+  "XL-2XL-3XL",
+  "4-12 Yaş",
+  "S-M",
+  "L-XL",
+]);
+
+function defaultSizeTypeForCategory(cat: string): string {
+  if (cat === "Sütyen Takımları") return "75B-95B";
+  if (cat === "Çocuk Pijama") return "4-12 Yaş";
+  if (cat === "Külot") return "Tek Beden";
+  return "S-M-L-XL";
+}
+
+function mapStyleToScene(style: string): string {
+  if (style === "aski") return "oda";
+  if (style === "editoryal_manken") return "manken";
+  return VALID_SCENES.has(style) ? style : "flatlay";
+}
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -411,7 +442,7 @@ Deno.serve(async (req: Request) => {
 
     const d = r.data;
     const rawScene = String(d.scene || reqStyle);
-    const scene = VALID_SCENES.has(rawScene) ? rawScene : (VALID_SCENES.has(reqStyle) ? reqStyle : "flatlay");
+    const scene = VALID_SCENES.has(rawScene) ? rawScene : mapStyleToScene(reqStyle);
     const rawLogo = String(d.recommendedLogo || "koyu");
     const recommendedLogo = VALID_LOGOS.has(rawLogo) ? rawLogo : "koyu";
 
@@ -427,6 +458,81 @@ Deno.serve(async (req: Request) => {
         shadowOpacity: clampNum(d.shadowOpacity, 0.14, 0.36, 0.24),
         recommendedLogo,
         tipTr: sanitizeBrandText(d.tipTr || "Gün ışığı tonu ve lüks zemin uyumu uygulandı.").slice(0, 140),
+        modelUsed: r.modelUsed,
+      },
+      origin
+    );
+  }
+
+  /* 2B. CRAFT PROMPT (0 TL Gemini Vision -> External Gemini image generation prompt) */
+  if (action === "craft_prompt") {
+    const category = String(body.category || "fantezi").slice(0, 40);
+    const rawStyle = String(body.style || "manken").slice(0, 40);
+    const style = rawStyle === "editoryal_manken" && category !== "kulot" ? "manken" : rawStyle;
+    const productName = String(body.productName || "").slice(0, 120);
+    const customNote = String(body.customNote || "").slice(0, 300);
+    const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+
+    if (imageBase64 && imageBase64.length > 5_200_000) {
+      return jsonResp(413, { error: "Fotoğraf boyutu çok büyük (maks ~3.8 MB)." }, origin);
+    }
+
+    const styleDescMap: Record<string, string> = {
+      manken: "Cansız bej kumaş terzi mankeninde (insan/cilt/yüz yok), sıcak krem sıva arka plan, yumuşak doğal pencere ışığı.",
+      flatlay: "Tam tepeden editoryal flatlay, kırışıksız ekru keten zemin, minimalist parfüm şişesi/kuru çiçek gibi sade aksesuarlar, doğal gün ışığı.",
+      kutu: "Açık kraft hediye kutusu içinde beyaz pelur ve kırpık kağıt ile hazır lüks hediye sunumu, yumuşak yan gün ışığı.",
+      oda: "Aydınlık butik odası arka planı, hafif bulanık tül perde, bej terzi mankeni veya ahşap askı, yumuşak gün ışığı.",
+      aski: "Minimalist doğal ahşap butik askıda, düz açık krem sıva/keten duvar önünde doğal dökümlü görünüm, yumuşak sabah ışığı.",
+      editoryal_manken: "Yalnızca alt giyim / külot kategorisi için: belden üst uyluğa kırpılmış yüzsüz editoryal ticari katalog kadrajı (kesinlikle yüz yok, kışkırtıcı poz yok, sade ve zarif ticari lookbook dili, en düşük güvenlik filtresi riski).",
+    };
+
+    const styleRule = style === "editoryal_manken"
+      ? "Seçilen stil 'editoryal_manken' (SADECE alt giyim/külot): bel-kalça arası yüzsüz, ölçülü ve sade ticari katalog kadrajı tarif et; asla yüz, cinsellik veya aşırı açık poz tarif etme."
+      : "KESİNLİKLE insan manken, insan cildi veya yüz tarif etme. Yalnızca cansız manken/askı/flatlay/kutu/butik ortamı tarif et.";
+
+    const prompt = [
+      "Sen Asmin Lingerie (@asminlingerie) için uzman bir moda fotoğrafçılığı ve Gemini görsel üretim prompt mühendisisin.",
+      imageBase64
+        ? "Ekteki ürün fotoğrafını dikkatlice incele: ürünün GERÇEK rengini, dantel/kumaş dokusunu, askı, biye, düğme, desen ve kesim detaylarını prompt içine doğrudan yansıt ki harici Gemini görseli ürünü birebir koruyarak üretsin."
+        : "Verilen kategori, ürün adı ve stile göre yüksek kaliteli, ürün sadakatini koruyan bir görsel üretim promptu hazırla.",
+      `Kategori: ${category}`,
+      `Çekim stili (${style}): ${styleDescMap[style] || styleDescMap.manken}`,
+      productName ? `Ürün adı: ${productName}` : "",
+      customNote ? `Kullanıcının ek isteği: ${customNote}` : "",
+      "Kurallar:",
+      `- ${styleRule}`,
+      "- promptEn: Doğal, detaylı, profesyonel fotoğrafçılık terimleriyle (50mm f/4, diffused north-facing daylight, matte realistic textile, vertical 4:5, no text, no watermark) yazılmış İngilizce prompt. En düşük sansür riski ve en yüksek ürün sadakati.",
+      "- promptTr: Aynı promptun net ve doğal Türkçe sürümü.",
+      "- shootingTip: Maksimum 140 karakterlik pratik çekim / ışık / yükleme ipucu (Türkçe).",
+      `- safetyNote: ${style === "editoryal_manken" ? "Gemini güvenlik filtresine takılırsa Cansız Manken veya Flatlay stiline geçilmesi gerektiğini belirten kısa uyarı." : "Boş bırakabilir veya gerekiyorsa kısa bir telif/güvenlik notu yaz."}`,
+      "- Asla üçüncü taraf marka adı (Victoria, Victoria's Secret vb.), fiyat etiketi, filigran veya yazı ekleme.",
+      'Sadece şu JSON şemasıyla yanıt ver: {"promptEn":"...","promptTr":"...","shootingTip":"...","safetyNote":"..."}',
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+    if (imageBase64) parts.push({ inlineData: { mimeType, data: imageBase64 } });
+
+    const r = await callGeminiJson(apiKey, parts);
+    if (!r.ok) {
+      return jsonResp(
+        r.status === 429 ? 402 : 502,
+        { code: r.status === 429 ? "QUOTA_EXCEEDED" : "UPSTREAM_ERROR", error: `Özel prompt üretilemedi: ${r.error}` },
+        origin
+      );
+    }
+
+    const d = r.data;
+    return jsonResp(
+      200,
+      {
+        promptEn: sanitizeBrandText(d.promptEn || d.rawFallback || ""),
+        promptTr: sanitizeBrandText(d.promptTr || ""),
+        shootingTip: sanitizeBrandText(d.shootingTip || "").slice(0, 180),
+        safetyNote: sanitizeBrandText(d.safetyNote || (style === "editoryal_manken" ? "Gemini güvenlik filtresine takılırsa Cansız Manken veya Lüks Editorial Flatlay stiline geçin." : "")).slice(0, 200),
+        styleApplied: style,
         modelUsed: r.modelUsed,
       },
       origin
@@ -455,10 +561,11 @@ Deno.serve(async (req: Request) => {
       "- Satırdaki Miktar (adet) ve Birim Fiyatı doğru oku. Eğer sadece Toplam Tutar okunabiliyorsa unitCost = toplam / adet olarak hesapla.",
       "- Kategori sadece şu 7 değerden biri olmalı: 'Fantezi', 'Sütyen Takımları', 'Kadın Pijama', 'Çocuk Pijama', 'Setler', 'Külot', 'Mayokini'.",
       "- paketTipi: pijama/kalın set için 'buyuk_kutu', sütyen/fantezi/elbise için 'kucuk_kutu', külot/tanga için 'opak_poset'.",
+      "- bedenTipi: fişteki ipucuna göre (S-M-L-XL, 75-85, battal/2XL, çocuk yaş, tek beden) sadece şu 7 değerden birini seç: 'S-M-L-XL', '75B-95B', 'Tek Beden', 'XL-2XL-3XL', '4-12 Yaş', 'S-M', 'L-XL'. İpucu yoksa Sütyen Takımları -> '75B-95B', Çocuk Pijama -> '4-12 Yaş', Külot -> 'Tek Beden', diğerleri -> 'S-M-L-XL'.",
       "- suggestedPrice: TL cinsinden 50 TL'nin katına yukarı yuvarla, en az max(unitCost * 2.1, unitCost + 150) olsun.",
       extraNote ? `Kullanıcı notu: ${extraNote}` : "",
       "Sadece şu JSON şemasıyla yanıt ver:",
-      '{"supplier":"Toptancı/Mağaza adı (kişi adı değil)","receiptDate":"YYYY-AA-GG veya boş","totalAmount":0,"notes":"kısa not","items":[{"rawLine":"fişteki ürün satırı (kişi/tel olmadan)","cleanName":"temiz katalog adı","category":"Kadın Pijama","quantity":1,"unitCost":0,"suggestedPrice":0,"paketTipi":"buyuk_kutu"}]}',
+      '{"supplier":"Toptancı/Mağaza adı (kişi adı değil)","receiptDate":"YYYY-AA-GG veya boş","totalAmount":0,"notes":"kısa not","items":[{"rawLine":"fişteki ürün satırı (kişi/tel olmadan)","cleanName":"temiz katalog adı","category":"Kadın Pijama","bedenTipi":"S-M-L-XL","quantity":1,"unitCost":0,"suggestedPrice":0,"paketTipi":"buyuk_kutu"}]}',
     ]
       .filter(Boolean)
       .join("\n");
@@ -486,10 +593,13 @@ Deno.serve(async (req: Request) => {
       const pack = VALID_PACK.has(String(obj.paketTipi || ""))
         ? String(obj.paketTipi)
         : (cat.includes("Pijama") ? "buyuk_kutu" : (cat === "Külot" ? "opak_poset" : "kucuk_kutu"));
+      const rawSizeType = String(obj.bedenTipi || "");
+      const sizeType = VALID_SIZE_TYPES.has(rawSizeType) ? rawSizeType : defaultSizeTypeForCategory(cat);
       return {
         rawLine: sanitizeBrandText(obj.rawLine || "").slice(0, 120),
         cleanName: sanitizeBrandText(obj.cleanName || obj.rawLine || "Yeni Ürün").slice(0, 100),
         category: cat,
+        bedenTipi: sizeType,
         quantity: qty,
         unitCost: cost,
         suggestedPrice: Math.max(minSuggested, modelSuggested),
@@ -716,7 +826,7 @@ Deno.serve(async (req: Request) => {
         422,
         {
           code: "SAFETY_BLOCK",
-          error: "Görsel güvenlik filtresine takıldı. 'Lüks Editorial Flatlay' veya '14 Şubat Hediye Kutusu' stilini deneyin.",
+          error: "Görsel güvenlik filtresine takıldı. 'Lüks Editorial Flatlay' veya 'Hediye Kutusu (Unboxing)' stilini deneyin.",
         },
         origin
       );
