@@ -97,7 +97,7 @@ def main() -> int:
     else:
         print('JS_OK: sw.js')
 
-    gi = subprocess.run(['git', '-C', ROOT, 'check-ignore', 'local-private'], capture_output=True, text=True)
+    gi = subprocess.run(['git', '-C', ROOT, 'check-ignore', 'local-private/'], capture_output=True, text=True)
     if gi.returncode != 0:
         errors.append('local-private/ is NOT ignored by .gitignore')
     else:
