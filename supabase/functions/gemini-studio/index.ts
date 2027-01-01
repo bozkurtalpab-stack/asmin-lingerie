@@ -1,0 +1,729 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const ALLOWED_ORIGINS = [
+  "https://bozkurtalpab-stack.github.io",
+  "http://127.0.0.1",
+  "http://localhost",
+];
+
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allowed =
+    origin && ALLOWED_ORIGINS.some((o) => origin === o || origin.startsWith(o + ":"))
+      ? origin
+      : "https://bozkurtalpab-stack.github.io";
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function jsonResp(status: number, body: Record<string, unknown>, origin: string | null) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...corsHeaders(origin),
+      "Content-Type": "application/json; charset=utf-8",
+    },
+  });
+}
+
+function sanitizeBrandText(input: unknown): string {
+  let s = String(input ?? "");
+  s = s.replace(/victoria(?:'|’)?s?\s*secret/gi, "Asmin Butik");
+  s = s.replace(/\bvictoria\b/gi, "Asmin Butik");
+  s = s.replace(/eldenleslim/gi, "eldenteslim");
+  s = s.replace(/izmiricieldenleslim/gi, "izmireldenteslim");
+  s = s.replace(/\s{2,}/g, " ").trim();
+  return s;
+}
+
+function sanitizeHashtags(input: unknown): string {
+  let raw = sanitizeBrandText(input);
+  raw = raw.replace(/#victoria[a-z0-9_]*/gi, "");
+  raw = raw.replace(/#izmiricieldenleslim/gi, "#izmireldenteslim");
+  raw = raw.replace(/#eldenleslim/gi, "#eldenteslim");
+  const tags = raw
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.startsWith("#") && t.length > 2);
+  const seen = new Set<string>();
+  const uniq: string[] = [];
+  for (const t of tags) {
+    const k = t.toLocaleLowerCase("tr-TR");
+    if (!seen.has(k)) {
+      seen.add(k);
+      uniq.push(t);
+    }
+  }
+  if (!seen.has("#asminlingerie")) {
+    uniq.unshift("#asminlingerie");
+  }
+  return uniq.slice(0, 12).join(" ");
+}
+
+function sanitizeStringArray(arr: unknown, limit = 8): string[] {
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .map((x) => sanitizeBrandText(x))
+    .filter((x) => x.length > 0)
+    .slice(0, limit);
+}
+
+function stripJsonFences(raw: string): string {
+  let s = raw.trim();
+  if (s.startsWith("```")) {
+    s = s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  }
+  return s;
+}
+
+function clampNum(val: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, n)) * 100) / 100;
+}
+
+function buildImagePrompt(category: string, style: string, customNote: string): string {
+  const catMap: Record<string, string> = {
+    fantezi: "delicate lace apparel/lingerie garment",
+    pijama: "pajama loungewear set",
+    kulot: "cotton/lace brief set",
+    kutu: "minimalist kraft gift box packaging",
+  };
+  const styleMap: Record<string, string> = {
+    manken:
+      "Displayed neatly on a matte beige fabric dress form mannequin (no human model, no skin). Minimalist warm ivory plaster studio backdrop, soft diffused north-facing window daylight from camera left, zero harsh flash glare, subtle natural shadows, shot on 50mm lens f/4, tack-sharp textile texture, editorial boutique aesthetic.",
+    flatlay:
+      "Overhead editorial flatlay product photography styled neatly on soft cream textured linen fabric with subtle minimalist styling props (e.g. small glass perfume bottle, dried eucalyptus stem, or folded white tissue). Pure top-down angle, soft diffused morning window light, zero harsh flash reflections, calm neutral ivory and dusty rose palette.",
+    kutu:
+      "Boutique ready-to-gift presentation nestled neatly inside an open minimalist kraft gift box lined with crisp ivory tissue paper and subtle kraft crinkle filler, warm beige wooden table, soft diffused daylight, delicate blush satin ribbon accent, luxury gift unboxing mood.",
+    oda:
+      "Authentic sunlit boutique interior apparel photo displayed on a matte beige torso form or slim wooden hanger in front of softly blurred sheer cream curtains, shallow depth of field f/2.8, gentle natural daylight, calm warm neutral palette, realistic unretouched matte fabric look, zero neon or excessive gloss.",
+  };
+
+  const catText = catMap[category] || "boutique apparel item";
+  const styleText = styleMap[style] || styleMap.manken;
+  const cleanNote = customNote ? ` Additional art direction: ${customNote.slice(0, 240)}.` : "";
+
+  return (
+    `Commercial apparel catalog photography preserving the exact ${catText} design, lace pattern, ` +
+    `buttons, trims, color, and fabric weave from the uploaded photo unchanged. ${styleText}` +
+    `${cleanNote} Vertical 4:5 portrait framing, no human skin or faces, no text, no price tags, no watermark.`
+  );
+}
+
+async function callGeminiJson(
+  apiKey: string,
+  parts: Array<Record<string, unknown>>
+): Promise<
+  | { ok: true; data: Record<string, unknown>; modelUsed: string; rawText: string }
+  | { ok: false; status: number; error: string }
+> {
+  const textModels = ["gemini-3.5-flash-lite", "gemini-helium"];
+  let lastStatus = 502;
+  let lastErr = "Metin servisi yanıt vermedi.";
+
+  for (const model of textModels) {
+    const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    try {
+      const gRes = await fetch(gUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseMimeType: "application/json" },
+        }),
+      });
+      if (!gRes.ok) {
+        lastStatus = gRes.status;
+        lastErr = (await gRes.text()).slice(0, 220);
+        continue;
+      }
+      const data = await gRes.json();
+      const rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "");
+      const cleaned = stripJsonFences(rawText);
+      let parsed: Record<string, unknown> = {};
+      try {
+        const tmp = JSON.parse(cleaned);
+        if (tmp && typeof tmp === "object" && !Array.isArray(tmp)) {
+          parsed = tmp as Record<string, unknown>;
+        }
+      } catch {
+        parsed = { rawFallback: cleaned };
+      }
+      return { ok: true, data: parsed, modelUsed: model, rawText: cleaned };
+    } catch (e) {
+      lastErr = e instanceof Error ? e.message : "Ağ hatası";
+    }
+  }
+
+  return { ok: false, status: lastStatus, error: lastErr };
+}
+
+function roundTo50(n: number): number {
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.ceil(n / 50) * 50;
+}
+
+const VALID_CATEGORIES = new Set([
+  "Fantezi",
+  "Sütyen Takımları",
+  "Kadın Pijama",
+  "Çocuk Pijama",
+  "Setler",
+  "Külot",
+  "Mayokini",
+]);
+
+const VALID_PACK = new Set(["buyuk_kutu", "kucuk_kutu", "opak_poset"]);
+const VALID_SCENES = new Set(["manken", "flatlay", "kutu", "oda"]);
+const VALID_LOGOS = new Set(["koyu", "acik", "rozet"]);
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+  if (req.method !== "POST") {
+    return jsonResp(405, { error: "Yalnızca POST desteklenir." }, origin);
+  }
+
+  const authHeader = req.headers.get("authorization") || "";
+  if (!authHeader.toLowerCase().startsWith("bearer ")) {
+    return jsonResp(401, { error: "Oturum doğrulaması gerekli." }, origin);
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return jsonResp(500, { error: "Supabase ortam yapılandırması eksik." }, origin);
+  }
+
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: { apikey: supabaseAnonKey, Authorization: authHeader },
+  });
+  if (!userRes.ok) {
+    return jsonResp(401, { error: "Geçersiz veya süresi dolmuş oturum." }, origin);
+  }
+  const userData = await userRes.json();
+  const userId = userData?.id;
+  if (!userId) {
+    return jsonResp(401, { error: "Kullanıcı kimliği okunamadı." }, origin);
+  }
+
+  const roleRes = await fetch(
+    `${supabaseUrl}/rest/v1/team_members?user_id=eq.${encodeURIComponent(userId)}&select=role`,
+    { headers: { apikey: supabaseAnonKey, Authorization: authHeader } }
+  );
+  if (!roleRes.ok) {
+    return jsonResp(403, { error: "Yetki doğrulaması başarısız." }, origin);
+  }
+  const roleRows = await roleRes.json();
+  const role = Array.isArray(roleRows) && roleRows[0]?.role ? roleRows[0].role : "";
+  if (role !== "admin" && role !== "viewer") {
+    return jsonResp(403, { error: "Yetkisiz kullanıcı." }, origin);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonResp(400, { error: "Geçersiz JSON gövdesi." }, origin);
+  }
+
+  const action = String(body.action || "");
+
+  /* 0. NOTIFY ORDER (Zapier webhook relay — allowed for admin & viewer, no Gemini key needed) */
+  if (action === "notify_order") {
+    const cfgRes = await fetch(
+      `${supabaseUrl}/rest/v1/app_settings?key=eq.config&select=value`,
+      { headers: { apikey: supabaseAnonKey, Authorization: authHeader } }
+    );
+    if (!cfgRes.ok) {
+      return jsonResp(502, { error: "Mağaza ayarları okunamadı." }, origin);
+    }
+    const cfgRows = await cfgRes.json();
+    const cfg = Array.isArray(cfgRows) && cfgRows[0]?.value ? cfgRows[0].value : {};
+    const webhookUrl = String(cfg?.zapierWebhookUrl || "").trim();
+
+    if (!webhookUrl) {
+      return jsonResp(200, { ok: true, skipped: true, reason: "Webhook URL tanımlı değil." }, origin);
+    }
+    if (!webhookUrl.startsWith("https://hooks.zapier.com/")) {
+      return jsonResp(400, { error: "Yalnızca https://hooks.zapier.com/ adresleri desteklenir." }, origin);
+    }
+
+    const orderPayload = {
+      event: String(body.event || "order_event").slice(0, 40),
+      orderId: String(body.orderId || "").slice(0, 40),
+      tarih: String(body.tarih || new Date().toISOString()).slice(0, 40),
+      musteri_ad: String(body.musteri_ad || "").slice(0, 120),
+      urun_ad: String(body.urun_ad || "").slice(0, 160),
+      beden: String(body.beden || "").slice(0, 40),
+      adet: Number(body.adet) || 0,
+      satis_tutari: Number(body.satis_tutari) || 0,
+      net_kar: Number(body.net_kar) || 0,
+      kargo_turu: String(body.kargo_turu || "").slice(0, 80),
+      kargo_kod: String(body.kargo_kod || "").slice(0, 80),
+      durum: String(body.durum || "").slice(0, 40),
+      notlar: String(body.notlar || "").slice(0, 300),
+      actorRole: role,
+      source: "asmin-lingerie-panel",
+    };
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const zRes = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(orderPayload),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      return jsonResp(200, { ok: true, delivered: zRes.ok, status: zRes.status }, origin);
+    } catch (e) {
+      return jsonResp(502, { ok: false, error: e instanceof Error ? e.message : "Webhook bağlantı hatası" }, origin);
+    }
+  }
+
+  /* All AI actions below are strictly admin-only */
+  if (role !== "admin") {
+    return jsonResp(403, { error: "Bu özellik yalnızca yönetici (Aslı) hesabına açıktır." }, origin);
+  }
+
+  const apiKey = (Deno.env.get("GEMINI_API_KEY") || "").trim();
+  if (!apiKey) {
+    return jsonResp(
+      503,
+      {
+        code: "NO_KEY",
+        error: "Gemini API anahtarı henüz Supabase gizli kasasına eklenmemiş.",
+      },
+      origin
+    );
+  }
+
+  /* 1. CAPTION */
+  if (action === "caption") {
+    const productName = String(body.productName || "").slice(0, 120);
+    const category = String(body.category || "").slice(0, 60);
+    const price = String(body.price || "").slice(0, 40);
+    const sizes = String(body.sizes || "").slice(0, 120);
+    const extraNote = String(body.extraNote || "").slice(0, 300);
+    const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+
+    if (imageBase64 && imageBase64.length > 4_800_000) {
+      return jsonResp(413, { error: "Fotoğraf boyutu çok büyük (maks ~3.5 MB)." }, origin);
+    }
+
+    const prompt = [
+      "Sen İzmir Buca merkezli Asmin Lingerie (@asminlingerie) iç giyim ve ev giyim butiğinin deneyimli Türkçe sosyal medya & satış metni yazarısın.",
+      "Kurallar:",
+      "- Asla üçüncü taraf marka adı (ör. Victoria, Victoria's Secret vb.) yazma.",
+      "- Şık, zarif, güven veren ve abartısız bir Türkçe butik dili kullan.",
+      "- '%100 gizli paketleme (dışarıdan içeriği belli olmaz)', 'İzmir/Buca elden teslim' ve 'indirimli sabit kargo' güven unsurlarından doğal şekilde bahset.",
+      "- DM satış cevabı mutlaka müşteriye geri dönen kısa bir soru (beden/ayırma) ile bitsin.",
+      `Ürün: ${productName || "Görseldeki ürün"}`,
+      `Kategori: ${category || "Kadın giyim / iç giyim"}`,
+      `Fiyat: ${price ? price + " TL" : "Belirtilmedi"}`,
+      `Mevcut bedenler: ${sizes || "Stoktan sorunuz"}`,
+      extraNote ? `Ek not: ${extraNote}` : "",
+      'Sadece şu JSON şemasıyla yanıt ver: {"instagramCaption":"...","reelsHook":"...","dmReply":"...","hashtags":"#asminlingerie #buca #izmireldenteslim ..."}',
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+    if (imageBase64) parts.push({ inlineData: { mimeType, data: imageBase64 } });
+
+    const r = await callGeminiJson(apiKey, parts);
+    if (!r.ok) {
+      return jsonResp(
+        r.status === 429 ? 402 : 502,
+        { code: r.status === 429 ? "QUOTA_EXCEEDED" : "UPSTREAM_ERROR", error: `Metin servisi yanıt vermedi: ${r.error}` },
+        origin
+      );
+    }
+    const parsed = r.data;
+    return jsonResp(
+      200,
+      {
+        instagramCaption: sanitizeBrandText(parsed.instagramCaption || parsed.rawFallback || ""),
+        reelsHook: sanitizeBrandText(parsed.reelsHook || ""),
+        dmReply: sanitizeBrandText(parsed.dmReply || ""),
+        hashtags: sanitizeHashtags(parsed.hashtags || "#asminlingerie #buca #izmireldenteslim"),
+        modelUsed: r.modelUsed,
+      },
+      origin
+    );
+  }
+
+  /* 2. STUDIO DIRECTOR */
+  if (action === "studio_director") {
+    const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const category = String(body.category || "fantezi").slice(0, 40);
+    const reqStyle = String(body.style || "flatlay").slice(0, 40);
+    const customNote = String(body.customNote || "").slice(0, 240);
+
+    if (!imageBase64) {
+      return jsonResp(400, { error: "Lütfen önce bir ürün fotoğrafı seçin." }, origin);
+    }
+    if (imageBase64.length > 5_200_000) {
+      return jsonResp(413, { error: "Fotoğraf boyutu çok büyük (maks ~3.8 MB)." }, origin);
+    }
+
+    const prompt = [
+      "Sen lüks bir iç giyim ve ev giyim butiğinin (Asmin Lingerie) fotoğraf sanat yönetmenisin.",
+      "Ekteki ürün fotoğrafının ışığını, kontrastını, rengini ve kadrajını incele ve en şık 4:5 Instagram stüdyo kompozisyonu için sayısal ayar öner.",
+      `Kategori: ${category}. Kullanıcının seçtiği sahne tercihi: ${reqStyle}.`,
+      customNote ? `Kullanıcı notu: ${customNote}` : "",
+      "Kurallar:",
+      "- scene değeri kullanıcı tercihi uygunsa onu koru, değilse şu 4'ünden en uygununu seç: 'manken', 'flatlay', 'kutu', 'oda'.",
+      "- brightness: 0.94 ile 1.16 arası (hafif aydınlık/doğal ton öner).",
+      "- contrast: 0.94 ile 1.16 arası.",
+      "- saturate: 0.92 ile 1.18 arası.",
+      "- warmth: 0.00 ile 0.14 arası (sıcak krem sepia dokunuşu).",
+      "- scale: 0.72 ile 0.86 arası.",
+      "- shadowOpacity: 0.16 ile 0.32 arası.",
+      "- recommendedLogo: açık zemin için 'koyu', koyu zemin için 'acik', köşe vurgu için 'rozet'.",
+      "- tipTr: Maksimum 130 karakterlik, pratik, nazik Türkçe fotoğraf/ışık iyileştirme notu (üçüncü taraf marka adı yazma).",
+      'Sadece şu JSON ile yanıt ver: {"scene":"flatlay","brightness":1.05,"contrast":1.04,"saturate":1.05,"warmth":0.06,"scale":0.80,"shadowOpacity":0.24,"recommendedLogo":"koyu","tipTr":"..."}',
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const r = await callGeminiJson(apiKey, [
+      { text: prompt },
+      { inlineData: { mimeType, data: imageBase64 } },
+    ]);
+    if (!r.ok) {
+      return jsonResp(
+        r.status === 429 ? 402 : 502,
+        { code: r.status === 429 ? "QUOTA_EXCEEDED" : "UPSTREAM_ERROR", error: `Stüdyo analizi yapılamadı: ${r.error}` },
+        origin
+      );
+    }
+
+    const d = r.data;
+    const rawScene = String(d.scene || reqStyle);
+    const scene = VALID_SCENES.has(rawScene) ? rawScene : (VALID_SCENES.has(reqStyle) ? reqStyle : "flatlay");
+    const rawLogo = String(d.recommendedLogo || "koyu");
+    const recommendedLogo = VALID_LOGOS.has(rawLogo) ? rawLogo : "koyu";
+
+    return jsonResp(
+      200,
+      {
+        scene,
+        brightness: clampNum(d.brightness, 0.94, 1.16, 1.05),
+        contrast: clampNum(d.contrast, 0.94, 1.16, 1.03),
+        saturate: clampNum(d.saturate, 0.92, 1.18, 1.05),
+        warmth: clampNum(d.warmth, 0, 0.15, 0.05),
+        scale: clampNum(d.scale, 0.68, 0.88, 0.80),
+        shadowOpacity: clampNum(d.shadowOpacity, 0.14, 0.36, 0.24),
+        recommendedLogo,
+        tipTr: sanitizeBrandText(d.tipTr || "Gün ışığı tonu ve lüks zemin uyumu uygulandı.").slice(0, 140),
+        modelUsed: r.modelUsed,
+      },
+      origin
+    );
+  }
+
+  /* 3. PARSE RECEIPT */
+  if (action === "parse_receipt") {
+    const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const extraNote = String(body.extraNote || "").slice(0, 300);
+
+    if (!imageBase64) {
+      return jsonResp(400, { error: "Lütfen bir toptancı fişi veya fatura fotoğrafı yükleyin." }, origin);
+    }
+    if (imageBase64.length > 5_200_000) {
+      return jsonResp(413, { error: "Fiş fotoğrafı çok büyük (maks ~3.8 MB)." }, origin);
+    }
+
+    const prompt = [
+      "Sen Türkiye'deki iç giyim ve pijama toptancı fişlerini (EGELİ termal fiş, el yazısı sipariş fişi/GürMat, fatura) hatasız okuyan bir veri çıkarıcısın.",
+      "GÜVENLİK / KVKK KURALLARI:",
+      "- Fiş üzerindeki kişi adlarını (alıcı/satıcı şahıs adı), telefon numaralarını ve adresleri ASLA çıktıya yazma.",
+      "- Tescilli üçüncü taraf marka adlarını (özellikle Victoria, Victoria's Secret) cleanName içine yazma; yerine sade Türkçe ürün tanımı kullan.",
+      "ÖNEMLİ KURALLAR:",
+      "- Satırdaki Miktar (adet) ve Birim Fiyatı doğru oku. Eğer sadece Toplam Tutar okunabiliyorsa unitCost = toplam / adet olarak hesapla.",
+      "- Kategori sadece şu 7 değerden biri olmalı: 'Fantezi', 'Sütyen Takımları', 'Kadın Pijama', 'Çocuk Pijama', 'Setler', 'Külot', 'Mayokini'.",
+      "- paketTipi: pijama/kalın set için 'buyuk_kutu', sütyen/fantezi/elbise için 'kucuk_kutu', külot/tanga için 'opak_poset'.",
+      "- suggestedPrice: TL cinsinden 50 TL'nin katına yukarı yuvarla, en az max(unitCost * 2.1, unitCost + 150) olsun.",
+      extraNote ? `Kullanıcı notu: ${extraNote}` : "",
+      "Sadece şu JSON şemasıyla yanıt ver:",
+      '{"supplier":"Toptancı/Mağaza adı (kişi adı değil)","receiptDate":"YYYY-AA-GG veya boş","totalAmount":0,"notes":"kısa not","items":[{"rawLine":"fişteki ürün satırı (kişi/tel olmadan)","cleanName":"temiz katalog adı","category":"Kadın Pijama","quantity":1,"unitCost":0,"suggestedPrice":0,"paketTipi":"buyuk_kutu"}]}',
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const r = await callGeminiJson(apiKey, [
+      { text: prompt },
+      { inlineData: { mimeType, data: imageBase64 } },
+    ]);
+    if (!r.ok) {
+      return jsonResp(
+        r.status === 429 ? 402 : 502,
+        { code: r.status === 429 ? "QUOTA_EXCEEDED" : "UPSTREAM_ERROR", error: `Fiş okunamadı: ${r.error}` },
+        origin
+      );
+    }
+
+    const rawItems = Array.isArray(r.data.items) ? r.data.items : [];
+    const items = rawItems.slice(0, 40).map((it) => {
+      const obj = (it && typeof it === "object" ? it : {}) as Record<string, unknown>;
+      const qty = Math.max(1, Math.round(Number(obj.quantity) || 1));
+      const cost = Math.max(0, Math.round((Number(obj.unitCost) || 0) * 100) / 100);
+      const minSuggested = roundTo50(Math.max(cost * 2.1, cost + 150));
+      const modelSuggested = roundTo50(Number(obj.suggestedPrice) || 0);
+      const cat = VALID_CATEGORIES.has(String(obj.category || "")) ? String(obj.category) : "Fantezi";
+      const pack = VALID_PACK.has(String(obj.paketTipi || ""))
+        ? String(obj.paketTipi)
+        : (cat.includes("Pijama") ? "buyuk_kutu" : (cat === "Külot" ? "opak_poset" : "kucuk_kutu"));
+      return {
+        rawLine: sanitizeBrandText(obj.rawLine || "").slice(0, 120),
+        cleanName: sanitizeBrandText(obj.cleanName || obj.rawLine || "Yeni Ürün").slice(0, 100),
+        category: cat,
+        quantity: qty,
+        unitCost: cost,
+        suggestedPrice: Math.max(minSuggested, modelSuggested),
+        paketTipi: pack,
+      };
+    });
+
+    const computedTotal = items.reduce((s, x) => s + x.quantity * x.unitCost, 0);
+    const totalAmount = Number(r.data.totalAmount) > 0 ? Math.round(Number(r.data.totalAmount) * 100) / 100 : Math.round(computedTotal * 100) / 100;
+
+    return jsonResp(
+      200,
+      {
+        supplier: sanitizeBrandText(r.data.supplier || "Toptancı").slice(0, 80),
+        receiptDate: String(r.data.receiptDate || "").slice(0, 20),
+        totalAmount,
+        notes: sanitizeBrandText(r.data.notes || "").slice(0, 240),
+        items,
+        modelUsed: r.modelUsed,
+      },
+      origin
+    );
+  }
+
+  /* 4. DM REPLY */
+  if (action === "dm_reply") {
+    const customerMessage = String(body.customerMessage || "").slice(0, 1200);
+    const tone = String(body.tone || "samimi");
+    const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const catalogRaw = body.catalogSummary;
+    const catalogText = (typeof catalogRaw === "string" ? catalogRaw : JSON.stringify(catalogRaw || [])).slice(0, 8000);
+
+    if (!customerMessage && !imageBase64) {
+      return jsonResp(400, { error: "Lütfen müşteri mesajını yazın veya DM ekran görüntüsü yükleyin." }, origin);
+    }
+    if (imageBase64 && imageBase64.length > 4_800_000) {
+      return jsonResp(413, { error: "Ekran görüntüsü çok büyük (maks ~3.5 MB)." }, origin);
+    }
+
+    const toneGuide: Record<string, string> = {
+      samimi: "Sıcak, samimi, güler yüzlü ve güven veren bir butik sahibi dili kullan (az ve yerinde emoji).",
+      kisa: "Kısa, net, hızlı okunur 2-3 cümlelik WhatsApp/DM dili kullan.",
+      luks: "Zarif, özenli, premium butik dili kullan (minimum emoji, şık hitap).",
+    };
+
+    const prompt = [
+      "Sen İzmir Buca merkezli Asmin Lingerie (@asminlingerie) için canlı stok bilinçli Instagram DM / WhatsApp satış asistanısın.",
+      `Üslup: ${toneGuide[tone] || toneGuide.samimi}`,
+      "Kurallar:",
+      "- Fiyat ve beden bilgisini SADECE aşağıdaki güncel stok listesinden al; listede olmayan fiyat veya beden uydurma.",
+      "- Eğer müşteri mesajı bir ekran görüntüsündeyse önce son soruyu/ilgiyi oku; kişisel isim/telefonu gereksiz tekrarlama.",
+      "- Asla üçüncü taraf marka adı (Victoria, Victoria's Secret vb.) yazma.",
+      "- '%100 gizli paketleme', 'İzmir Buca elden teslim' ve 'indirimli sabit kargo' güven unsurlarından doğal şekilde bahset.",
+      "- primaryReply ve shortReply mutlaka nazik bir kapanış/beden/ayırma sorusu ile bitsin.",
+      customerMessage ? `Müşteri mesajı: ${customerMessage}` : "Müşteri mesajı ekteki ekran görüntüsündedir.",
+      `Güncel stokta olan ürünler (JSON): ${catalogText}`,
+      'Sadece şu JSON şemasıyla yanıt ver: {"intent":"Fiyat/Beden/Kargo/Sipariş/Genel","matchedProducts":["KOD - Ürün Adı"],"primaryReply":"...","shortReply":"...","upsellTip":"..."}',
+    ].join("\n");
+
+    const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+    if (imageBase64) parts.push({ inlineData: { mimeType, data: imageBase64 } });
+
+    const r = await callGeminiJson(apiKey, parts);
+    if (!r.ok) {
+      return jsonResp(
+        r.status === 429 ? 402 : 502,
+        { code: r.status === 429 ? "QUOTA_EXCEEDED" : "UPSTREAM_ERROR", error: `DM cevabı üretilemedi: ${r.error}` },
+        origin
+      );
+    }
+    const p = r.data;
+    return jsonResp(
+      200,
+      {
+        intent: sanitizeBrandText(p.intent || "Genel").slice(0, 60),
+        matchedProducts: sanitizeStringArray(p.matchedProducts, 5),
+        primaryReply: sanitizeBrandText(p.primaryReply || p.rawFallback || ""),
+        shortReply: sanitizeBrandText(p.shortReply || ""),
+        upsellTip: sanitizeBrandText(p.upsellTip || ""),
+        modelUsed: r.modelUsed,
+      },
+      origin
+    );
+  }
+
+  /* 5. WEEKLY BRIEF */
+  if (action === "weekly_brief") {
+    const metricsRaw = body.metrics;
+    const metricsText = (typeof metricsRaw === "string" ? metricsRaw : JSON.stringify(metricsRaw || {})).slice(0, 8000);
+
+    const prompt = [
+      "Sen Asmin Lingerie (@asminlingerie, İzmir Buca, 2 ortaklı yeni iç giyim/pijama butiği) için pratik ve gerçekçi Türkçe iş koçusun.",
+      "Kurallar:",
+      "- Sadece verilen özet rakamlara dayanarak somut, uygulanabilir öneriler ver.",
+      "- Genel geçer nasihat değil; nakit disiplini, stok eritme, kârlı fiyatlama ve Instagram Reels/DM dönüşümüne odaklan.",
+      "- Asla üçüncü taraf marka adı (Victoria vb.) kullanma.",
+      "- Müşteri verisi yoktur, isteme.",
+      `Güncel işletme özeti (JSON): ${metricsText}`,
+      'Sadece şu JSON şemasıyla yanıt ver: {"headline":"Tek cümle haftalık durum özeti","urgentActions":["..."],"stockToPush":["..."],"reelsIdeas":[{"title":"...","hook":"...","cta":"..."}],"cashAdvice":"..."}',
+    ].join("\n");
+
+    const r = await callGeminiJson(apiKey, [{ text: prompt }]);
+    if (!r.ok) {
+      return jsonResp(
+        r.status === 429 ? 402 : 502,
+        { code: r.status === 429 ? "QUOTA_EXCEEDED" : "UPSTREAM_ERROR", error: `Haftalık özet üretilemedi: ${r.error}` },
+        origin
+      );
+    }
+    const p = r.data;
+    const reelsRaw = Array.isArray(p.reelsIdeas) ? p.reelsIdeas : [];
+    const reelsIdeas = reelsRaw.slice(0, 4).map((x) => {
+      const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+      return {
+        title: sanitizeBrandText(o.title || "Reels Fikri"),
+        hook: sanitizeBrandText(o.hook || ""),
+        cta: sanitizeBrandText(o.cta || "DM'den beden sorabilirsiniz."),
+      };
+    });
+
+    return jsonResp(
+      200,
+      {
+        headline: sanitizeBrandText(p.headline || "Haftalık işletme özeti hazır."),
+        urgentActions: sanitizeStringArray(p.urgentActions, 6),
+        stockToPush: sanitizeStringArray(p.stockToPush, 6),
+        reelsIdeas,
+        cashAdvice: sanitizeBrandText(p.cashAdvice || ""),
+        modelUsed: r.modelUsed,
+      },
+      origin
+    );
+  }
+
+  /* 6. GENERATE IMAGE */
+  if (action === "generate_image") {
+    const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+    const mimeType = typeof body.mimeType === "string" ? body.mimeType : "image/jpeg";
+    const category = String(body.category || "fantezi");
+    const style = String(body.style || "manken");
+    const customNote = String(body.customNote || "");
+
+    if (!imageBase64) {
+      return jsonResp(400, { error: "Lütfen önce bir ürün fotoğrafı seçin." }, origin);
+    }
+    if (imageBase64.length > 6_000_000) {
+      return jsonResp(413, { error: "Fotoğraf boyutu çok büyük (maks ~4.5 MB)." }, origin);
+    }
+
+    const prompt = buildImagePrompt(category, style, customNote);
+    const imgModels = ["gemini-3.1-flash-lite-image", "gemini-nano-banana-2.1", "gemini-3-pro-image"];
+    let quotaHitCount = 0;
+    let safetyBlocked = false;
+    let lastErr = "Görsel üretilemedi.";
+
+    for (const model of imgModels) {
+      const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      try {
+        const gRes = await fetch(gUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType, data: imageBase64 } },
+                ],
+              },
+            ],
+            generationConfig: { responseModalities: ["IMAGE"] },
+          }),
+        });
+        if (!gRes.ok) {
+          if (gRes.status === 429) quotaHitCount++;
+          lastErr = (await gRes.text()).slice(0, 200);
+          continue;
+        }
+        const data = await gRes.json();
+        const candidate = data?.candidates?.[0];
+        const finish = String(candidate?.finishReason || "");
+        const parts: Array<Record<string, unknown>> = candidate?.content?.parts || [];
+        const imgPart = parts.find((p) => {
+          const idata = p?.inlineData as { data?: string } | undefined;
+          return idata && typeof idata.data === "string" && idata.data.length > 100;
+        });
+
+        if (imgPart) {
+          const idata = imgPart.inlineData as { data: string; mimeType?: string };
+          return jsonResp(
+            200,
+            {
+              imageBase64: idata.data,
+              mimeType: idata.mimeType || "image/png",
+              modelUsed: model,
+            },
+            origin
+          );
+        }
+        if (finish.includes("SAFETY") || finish.includes("PROHIBITED") || data?.promptFeedback?.blockReason) {
+          safetyBlocked = true;
+          break;
+        }
+      } catch (e) {
+        lastErr = e instanceof Error ? e.message : "Ağ hatası";
+      }
+    }
+
+    if (quotaHitCount > 0 && quotaHitCount >= imgModels.length) {
+      return jsonResp(
+        402,
+        {
+          code: "QUOTA_EXCEEDED",
+          fallbackAvailable: true,
+          error: "Ücretsiz katmanda bulut görsel üretimi kapalı; 0 TL Gemini Vision + Lüks Sahne motoruna geçiliyor.",
+        },
+        origin
+      );
+    }
+
+    if (safetyBlocked) {
+      return jsonResp(
+        422,
+        {
+          code: "SAFETY_BLOCK",
+          error: "Görsel güvenlik filtresine takıldı. 'Lüks Editorial Flatlay' veya '14 Şubat Hediye Kutusu' stilini deneyin.",
+        },
+        origin
+      );
+    }
+
+    return jsonResp(502, { code: "UPSTREAM_ERROR", error: `Görsel üretilemedi: ${lastErr}` }, origin);
+  }
+
+  return jsonResp(400, { error: "Geçersiz işlem türü." }, origin);
+});
